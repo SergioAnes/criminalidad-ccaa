@@ -5,6 +5,7 @@ No calcula nada nuevo salvo tasas y porcentajes, siempre sin redondear y con su 
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 
 from comun import DATOS, RAIZ, TERRITORIOS
@@ -35,13 +36,16 @@ AVISOS_COMUNES = {
 
 
 def AVISOS_BALANCE(b: dict) -> list[str]:
+    # Se cita la nota de la fuente solo si la contiene literalmente (si cambia, no se inventa la cita).
+    m = re.search(r"Datos de \d{4} pendientes de consolidar", b["nota_fuente"])
     return [
-        f"Datos provisionales: el propio Balance indica «Datos de {b['anio']} pendientes de consolidar». Pueden cambiar al publicarse los datos anuales consolidados del Portal.",
+        ("Datos provisionales" + (f": la fuente indica «{m.group(0)}»." if m else ".")
+         + " Pueden cambiar al publicarse los datos anuales consolidados del Portal."),
         f"Acumulado de {b['meses']}, no un año completo: no se compara con los datos anuales ni se extrapola al año.",
         "Clasificación propia del Balance (13 categorías, convencional frente a ciber): no coincide con las 44 tipologías del Portal y no se suman entre sí.",
         "Ejemplo de la diferencia entre provisional y consolidado: el Balance del 4.º trimestre de 2025 dio 2.474.156 infracciones; los datos consolidados del Portal, 2.472.325 (−1.831; −0,07 %).",
         "Son infracciones penales conocidas por la policía, no todos los delitos que ocurren, y se cuentan donde se registran (incluye población de paso).",
-        "Sin tasas por población: el Balance trimestral no las publica para el acumulado parcial y no se calculan aquí.",
+        "Sin tasas por población: no se calculan para un acumulado parcial del año.",
         "Variación: la calcula la fuente sobre el mismo periodo del año anterior. Con base cero la fuente publica 100,0 %; aquí se indica «no calculable».",
     ]
 
