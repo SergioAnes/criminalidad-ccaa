@@ -128,7 +128,7 @@ export function App() {
             {ind.calculo_propio && <span className="etiqueta-propia"> Cálculo propio: {ind.formula}</span>}</p>
 
           {!s ? <p className="cargando">Cargando…</p> : (<>
-            <Tarjetas {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter }} />
+            <Tarjetas {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer }} />
             <div className="rejilla">
               <Mapa {...{ ind, anio, val, medida, terNombre, onSel: (t: string) => set({ ter: t }), sel: e.ter }} />
               <Ranking {...{ ind, anio, val, n, medida, terNombre, sel: e.ter, onSel: (t: string) => set({ ter: t }) }} />
@@ -159,7 +159,7 @@ export function App() {
 type P = { ind: Indicador; anio: number; val: (t: string, a: number) => number | null; n: (t: string, a: number) => number | null;
   medida: Medida; terNombre: (c: string) => string };
 
-function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter }: P & { rup: (t: string, a: number, b: number) => Ruptura[]; dimEtiqueta: string; ter: string }) {
+function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter, notasTer }: P & { rup: (t: string, a: number, b: number) => Ruptura[]; dimEtiqueta: string; ter: string; notasTer: (t: string) => Ruptura[] }) {
   const tarjeta = (t: string) => {
     const v = variacion(val(t, anio - 1), val(t, anio), rup(t, anio - 1, anio));
     const q = calidad(n(t, anio));
@@ -170,6 +170,7 @@ function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter 
         <div className="t-dim">{dimEtiqueta}</div>
         <div className="t-var">{anio > ind.periodos[0] ? (v.valor != null ? <>Respecto a {anio - 1}: <strong>{medida === "pct" ? `${(val(t, anio)! - val(t, anio - 1)! >= 0 ? "+" : "−")}${Math.abs(val(t, anio)! - val(t, anio - 1)!).toLocaleString("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} puntos` : formatoVar(v.valor)}</strong></> : <span className="no-comp">{v.motivo}</span>) : null}</div>
         {[...v.avisos].map((r) => <div className="t-aviso" key={r.id}>⚠ {r.desde}: {r.texto_fuente.slice(0, 160)}{r.texto_fuente.length > 160 ? "…" : ""}</div>)}
+        {notasTer(t).map((r) => <div className="t-aviso" key={r.id}>⚠ No comparable con otras comunidades: {r.texto_fuente}</div>)}
         {q === "aviso" && <div className="t-aviso">Recuento pequeño (menos de 20): la cifra puede variar mucho de un año a otro.</div>}
       </div>);
   };
