@@ -39,3 +39,20 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
 ## Comandos
 
 - `python scripts/descargar.py`, `python scripts/extraer_*.py`. En PowerShell, `npm.cmd` / `npx.cmd`.
+
+## Estado (3/12/2026) y siguiente paso
+
+Rama `fase1-datos` (no unida a `main`):
+- Hecho: `descargar.py`, `comun.py` (lector PX, códigos de territorio), `extraer_interior.py` (7 tablas, con
+  comprobaciones y D2), `extraer_ine.py` (condenados adultos/menores, delitos por CCAA y tasas por 1.000 con la
+  población a 1 de julio; se para si no reproduce las 5 tasas nacionales y las 20 por CCAA de la nota del INE de 2025),
+  `src/data/rupturas.json` (7 rupturas con texto literal de la fuente).
+- Pendiente fase 1, en este orden:
+  1. Armazón web copiando `educacion-ccaa` (Next.js 16 estático, `ui.ts`, `esqueleto.ts`, `plegable()`, mapa IGN
+     `mapa-ccaa.json`) y adaptar `datos-app.ts` a `src/data/observaciones/{interior,ine}.json`.
+  2. Partir `interior.json` (11 MB) por dataset y cargarlo a demanda.
+  3. Fichas de indicador (`src/data/indicadores/*.json`) y avisos junto a cada cifra; rupturas marcadas en los
+     gráficos; variación no calculada si cruza una ruptura con `comparable_con_anteriores: false`.
+  4. Balance trimestral (PDF, provisional) en bloque aparte (D1).
+  5. Tests (vitest): totales, rupturas, ausencia vs cero, división por cero, tasas publicadas.
+  6. Vigilante de fuentes (CREATION-DATE de los PX, último año de la API del INE, nuevo Balance).
