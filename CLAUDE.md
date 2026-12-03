@@ -42,17 +42,17 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
 
 ## Estado (3/12/2026) y siguiente paso
 
-Rama `fase1-datos` (no unida a `main`):
-- Hecho: `descargar.py`, `comun.py` (lector PX, códigos de territorio), `extraer_interior.py` (7 tablas, con
-  comprobaciones y D2), `extraer_ine.py` (condenados adultos/menores, delitos por CCAA y tasas por 1.000 con la
-  población a 1 de julio; se para si no reproduce las 5 tasas nacionales y las 20 por CCAA de la nota del INE de 2025),
-  `src/data/rupturas.json` (7 rupturas con texto literal de la fuente).
-- Pendiente fase 1, en este orden:
-  1. Armazón web copiando `educacion-ccaa` (Next.js 16 estático, `ui.ts`, `esqueleto.ts`, `plegable()`, mapa IGN
-     `mapa-ccaa.json`) y adaptar `datos-app.ts` a `src/data/observaciones/{interior,ine}.json`.
-  2. Partir `interior.json` (11 MB) por dataset y cargarlo a demanda.
-  3. Fichas de indicador (`src/data/indicadores/*.json`) y avisos junto a cada cifra; rupturas marcadas en los
-     gráficos; variación no calculada si cruza una ruptura con `comparable_con_anteriores: false`.
-  4. Balance trimestral (PDF, provisional) en bloque aparte (D1).
-  5. Tests (vitest): totales, rupturas, ausencia vs cero, división por cero, tasas publicadas.
-  6. Vigilante de fuentes (CREATION-DATE de los PX, último año de la API del INE, nuevo Balance).
+Rama `fase1-datos` (no unida a `main`). Flujo de datos: `descargar.py` → `extraer_interior.py` / `extraer_ine.py`
+(→ `src/data/observaciones/`, con comprobaciones) → `preparar_web.py` (→ `public/datos/indice.json` + un JSON por
+indicador, cargado a demanda) → `npm run build`.
+- Web (`src/components/App.tsx`, React cliente; reglas puras en `src/lib/reglas.ts`): vistas Datos / Tu comunidad /
+  Cómo leer los datos, estado en `#hash`. Mapa solo con tasa o %; Ceuta y Melilla fuera de los tramos; ranking sin
+  puestos en «por país»; evolución con rupturas (rojo = no comparable); variación no calculada si cruza una ruptura
+  `comparable_con_anteriores: false` (en tipologías, la ruptura afecta al grupo, sus hijos y al total); tabla + CSV.
+- Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
+- Pendiente:
+  1. Tests vitest de `reglas.ts` y de cifras publicadas (25 tasas INE, 40,4/10,0 Interior).
+  2. Balance trimestral (PDF, provisional) en bloque aparte (D1).
+  3. Fichas de indicador más completas (definición, qué no mide) y «Tu comunidad» con ficha propia.
+  4. Fase 2: menores por nacionalidad y tipología (03003), ajuste por edad y sexo (D5), victimizaciones.
+  5. Vigilante de fuentes. `public/og.png`.

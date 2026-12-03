@@ -56,7 +56,8 @@ export function formato(v: number | null | undefined, medida: "valor" | "tasa" |
 }
 export function formatoVar(v: number | null): string {
   if (v == null) return "—";
-  return (v > 0 ? "+" : v < 0 ? "−" : "") + fmt1.format(Math.abs(v)) + " %";
+  const r = Math.round(v * 10) / 10; // el signo sigue a la cifra mostrada (nunca «−0,0 %»)
+  return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt1.format(Math.abs(r)) + " %";
 }
 
 /** Recuentos pequeños (cálculo propio, NOTES.md): aviso si N<20; sin tasa si N<5. */

@@ -10,7 +10,7 @@ from collections import defaultdict
 from comun import DATOS, RAIZ, TERRITORIOS
 
 SALIDA = RAIZ / "public" / "datos"
-INTERIOR_TASA = "por 1.000 habitantes · población residente a 1 de enero (INE), criterio del Balance de Interior · cálculo propio"
+INTERIOR_TASA = "por 1.000 habitantes · población residente a 1 de enero (INE), criterio del Balance de Interior · cálculo propio · desde 2012 (serie de población del INE usada)"
 INE_TASA = "por 1.000 habitantes de la edad · población residente a 1 de julio (INE), criterio del INE"
 NAC = [{"cod": "Total", "etiqueta": "Total", "nivel": 0}, {"cod": "Española", "etiqueta": "Española", "nivel": 1},
        {"cod": "Extranjera", "etiqueta": "Extranjera", "nivel": 1}]
