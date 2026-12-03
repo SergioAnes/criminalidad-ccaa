@@ -190,5 +190,21 @@
     "fecha_captura": "2026-12-03",
     "bytes": 383731,
     "sha256": "27a6efda936cc658d2092c935874091341181d2ecbf18a95141d65a8c2ace559"
+  },
+  {
+    "fuente": "balance",
+    "fichero": "balance/2026-12-03/balance_20254_ccaa.px",
+    "url": "https://estadisticasdecriminalidad.ses.mir.es/sec/jaxiPx/files/_px/es/px/DatosBalanceAnt/l0/1509010.px?nocab=1",
+    "fecha_captura": "2026-12-03",
+    "bytes": 10126,
+    "sha256": "62d25494e512e65938db0172f789b96890560d79f805667dc6ce4beeb8ea542a"
+  },
+  {
+    "fuente": "balance",
+    "fichero": "balance/2026-12-03/balance_20262_ccaa.px",
+    "url": "https://estadisticasdecriminalidad.ses.mir.es/sec/jaxiPx/files/_px/es/px/DatosBalanceAct/l0/09004.px?nocab=1",
+    "fecha_captura": "2026-12-03",
+    "bytes": 9885,
+    "sha256": "d6ea39a60eda11078639925bc16d871f809e73b5a0192d0b8e13f7ff00b69f9d"
   }
 ]

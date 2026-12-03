@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rupturas from "../src/data/rupturas.json";
-import { calidad, formatoVar, rupturasEntre, variacion, type Ruptura } from "../src/lib/reglas";
+import { calidad, formatoVar, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
 
 const R = rupturas as Ruptura[];
 const DET = ["03001"];
@@ -53,5 +53,16 @@ describe("cálculos", () => {
     expect(calidad(4)).toBe("oculta");
     expect(calidad(19)).toBe("aviso");
     expect(calidad(20)).toBe("ok");
+  });
+});
+
+describe("variación del Balance trimestral", () => {
+  it("usa la cifra de la fuente (su redondeo) cuando es calculable", () => {
+    expect(variacionBalance(16, 11, -31.3, []).valor).toBe(-31.3);
+  });
+  it("con base cero no reproduce el 100,0 % de la fuente", () => {
+    const v = variacionBalance(0, 3, 100, []);
+    expect(v.valor).toBeNull();
+    expect(v.motivo).toMatch(/base cero/);
   });
 });

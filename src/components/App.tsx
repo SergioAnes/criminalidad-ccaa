@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import mapa from "@/data/mapa-ccaa.json";
 import {
-  CCAA17, ESPANA, calidad, formato, formatoVar, rupturasEntre, afecta, variacion,
+  CCAA17, ESPANA, calidad, formato, formatoVar, rupturasEntre, afecta, variacion, variacionBalance,
   type Ruptura, type Series,
 } from "@/lib/reglas";
 
@@ -16,7 +16,13 @@ type Indicador = {
   tasa: string | null; pct?: string; avisos: string[]; periodos: [number, number];
 };
 type Territorio = { cod: string; nombre: string; mapa: string | null };
-type Indice = { actualizado: string; territorios: Territorio[]; indicadores: Indicador[]; rupturas: Ruptura[] };
+type BalanceResumen = { trimestre: string; etiqueta: string; meses: string; anio: number; fecha_captura: string };
+type Indice = { actualizado: string; territorios: Territorio[]; indicadores: Indicador[]; balance: BalanceResumen; rupturas: Ruptura[] };
+type Balance = BalanceResumen & {
+  anio_anterior: number; periodos: [string, string]; titulo: string; tabla: string; url: string; pagina: string;
+  fecha_fichero_fuente: string; nota_fuente: string; unidad: string; fuente: string; estado: string; avisos: string[];
+  categorias: { codigo: string; etiqueta: string; nivel: number; padre: string | null }[]; filas: [string, string, number, number, number][];
+};
 type Medida = "valor" | "tasa" | "pct";
 type Estado = { vista: string; ind: string; dim: string; anio: number; medida: Medida; ter: string };
 
@@ -93,7 +99,7 @@ export function App() {
         <h1>Criminalidad por comunidades</h1>
         <p className="sub">Datos oficiales del Ministerio del Interior y del INE. Cada cifra con su fuente, su año y sus límites.</p>
         <nav className="pestanas">
-          {[["datos", "Datos"], ["comunidad", "Tu comunidad"], ["metodo", "Cómo leer los datos"]].map(([v, t]) => (
+          {[["datos", "Datos"], ["trimestre", "Último trimestre (provisional)"], ["comunidad", "Tu comunidad"], ["metodo", "Cómo leer los datos"]].map(([v, t]) => (
             <button key={v} className={e.vista === v ? "activa" : ""} onClick={() => set({ vista: v })}>{t}</button>))}
         </nav>
       </header>
@@ -149,6 +155,7 @@ export function App() {
           </section>
         </main>
       )}
+      {e.vista === "trimestre" && <BalanceVista {...{ indice, ter: e.ter, onTer: (t: string) => set({ ter: t }) }} />}
       {e.vista === "comunidad" && <Comunidad {...{ indice, e, set }} />}
       {e.vista === "metodo" && <Metodo indice={indice} />}
       <footer className="pie">Web neutral con datos oficiales. Describe; no atribuye causas. Actualizado con datos descargados el {indice.actualizado.split("-").reverse().join("/")}.</footer>
@@ -308,7 +315,84 @@ function Metodo({ indice }: { indice: Indice }) {
     <Plegable resumen={`Cambios en las series (${indice.rupturas.length})`}>
       <ul>{indice.rupturas.map((r) => <li key={r.id}><strong>{r.desde ?? "Todos los años"} · {r.comparable_con_anteriores === false ? "no comparable con años anteriores" : r.comparable_con_anteriores === true ? "comparable en el tiempo; no entre territorios" : "comparar con cautela"}:</strong> {r.texto_fuente} {r.enlace && <a href={r.enlace} target="_blank" rel="noreferrer">BOE</a>}</li>)}</ul></Plegable>
     <Plegable resumen="Fuentes">
-      <ul><li><a href="https://estadisticasdecriminalidad.ses.mir.es/" target="_blank" rel="noreferrer">Portal Estadístico de Criminalidad, Ministerio del Interior</a> (datos consolidados).</li>
+      <ul><li><a href="https://estadisticasdecriminalidad.ses.mir.es/" target="_blank" rel="noreferrer">Portal Estadístico de Criminalidad, Ministerio del Interior</a> (datos consolidados) y <a href="https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances.html" target="_blank" rel="noreferrer">Balance trimestral</a> (provisional, en su pestaña aparte).</li>
         <li><a href="https://www.ine.es/dyngs/Prensa/EPCAEPCM2025.htm" target="_blank" rel="noreferrer">INE, Estadística de la Población Condenada 2025</a> y Estadística Continua de Población.</li></ul></Plegable>
   </main>);
+}
+
+const fechaPx = (f: string) => f.replace(/(\d{4})(\d\d)(\d\d)/, "$3/$2/$1");
+
+function BalanceVista({ indice, ter, onTer }: { indice: Indice; ter: string; onTer: (t: string) => void }) {
+  const [b, setB] = useState<Balance | null>(null);
+  const [cat, setCat] = useState("T");
+  useEffect(() => { fetch("/datos/balance.json").then((r) => r.json()).then(setB); }, []);
+  if (!b) return <main className="cargando">Cargando el Balance trimestral…</main>;
+  const terNombre = (c: string) => indice.territorios.find((t) => t.cod === c)?.nombre ?? c;
+  const catEt = b.categorias;
+  const catNombre = catEt.find((c) => c.codigo === cat)?.etiqueta ?? cat;
+  const dato = (t: string) => b.filas.find((f) => f[0] === t && f[1] === cat);
+  // Rupturas que afecten al Balance entre los dos periodos (hoy ninguna: se comprueba igualmente).
+  const rup = (t: string) => rupturasEntre(indice.rupturas, ["balance"], "Interior", t, "T", b.anio_anterior, b.anio);
+  const fila = (t: string) => {
+    const f = dato(t);
+    if (!f) return null;
+    const v = variacionBalance(f[2], f[3], f[4], rup(t));
+    return { t, ant: f[2], act: f[3], v, pequeno: Math.min(f[2], f[3]) < 20 };
+  };
+  const ters = [ESPANA, ...CCAA17, "18", "19", "EX"];
+  const filas = ters.map(fila).filter((x): x is NonNullable<ReturnType<typeof fila>> => x != null);
+  const varTxt = (v: ReturnType<typeof variacionBalance>) => v.valor != null ? formatoVar(v.valor) : <span className="no-comp">{v.motivo}</span>;
+  const csv = () => {
+    const cab = ["territorio", "categoria_balance", b.periodos[0], b.periodos[1], "variacion_pct_fuente", "nota_variacion", "unidad", "estado", "fuente", "tabla", "url", "fichero_fuente", "descargado"];
+    const lineas = filas.map(({ t, ant, act, v }) => [terNombre(t), catNombre, ant, act, v.valor ?? "", v.motivo ?? "", b.unidad, b.estado, b.fuente, b.tabla, b.url, fechaPx(b.fecha_fichero_fuente), b.fecha_captura]);
+    const texto = [cab, ...lineas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + texto], { type: "text/csv;charset=utf-8" }));
+    a.download = `balance-${b.trimestre}-${cat}.csv`; a.click();
+  };
+  const tarjeta = (t: string) => {
+    const f = fila(t);
+    if (!f) return null;
+    return (<div className="tarjeta" key={t}>
+      <div className="t-ter">{terNombre(t)} · {b.meses} {b.anio}</div>
+      <div className="t-valor">{formato(f.act, "valor")}</div>
+      <div className="t-dim">{catNombre}</div>
+      <div className="t-var">{b.meses} {b.anio_anterior}: {formato(f.ant, "valor")} · Variación: <strong>{varTxt(f.v)}</strong></div>
+      {f.v.avisos.map((r) => <div className="t-aviso" key={r.id}>⚠ {r.desde}: {r.texto_fuente.slice(0, 160)}</div>)}
+      {f.pequeno && <div className="t-aviso">Recuento pequeño (menos de 20): la variación puede ser muy grande con pocos casos.</div>}
+    </div>);
+  };
+  return (
+    <main>
+      <p className="aviso-provisional"><strong>Provisional · {b.etiqueta} (acumulado {b.meses}).</strong> Bloque aparte de los datos anuales: otra clasificación y datos sin consolidar. No se mezcla con ellos ni se extrapola al año completo.</p>
+      <section className="controles">
+        <label>Categoría del Balance
+          <select value={cat} onChange={(x) => setCat(x.target.value)}>
+            {catEt.map((c) => <option key={c.codigo} value={c.codigo}>{"  ".repeat(c.nivel)}{c.etiqueta}</option>)}
+          </select>
+        </label>
+        <label>Comunidad
+          <select value={ter} onChange={(x) => onTer(x.target.value)}>
+            {[ESPANA, ...CCAA17, "18", "19"].map((t) => <option key={t} value={t}>{terNombre(t)}</option>)}
+          </select>
+        </label>
+      </section>
+      <p className="universo"><strong>Registro policial (Interior), Balance trimestral:</strong> {b.unidad}. Variación respecto al mismo periodo de {b.anio_anterior}, publicada por la fuente.</p>
+      <section className="tarjetas">{tarjeta(ESPANA)}{ter !== ESPANA && tarjeta(ter)}</section>
+      <section className="panel"><h3>Tabla · {catNombre} · acumulado {b.meses}</h3>
+        <div className="tabla-scroll"><table>
+          <thead><tr><th>Territorio</th><th>{b.anio_anterior}</th><th>{b.anio}</th><th>Variación</th></tr></thead>
+          <tbody>{filas.map(({ t, ant, act, v, pequeno }) => (<tr key={t} className={(t === ESPANA ? "espana " : "") + (t === ter ? "sel" : "")}>
+            <td>{terNombre(t)}{pequeno && " *"}</td><td>{formato(ant, "valor")}</td><td>{formato(act, "valor")}</td><td>{varTxt(v)}</td></tr>))}</tbody>
+        </table></div>
+        <p className="nota">Orden fijo de territorios, sin puestos. * Menos de 20 casos en alguno de los dos periodos: la variación puede ser muy grande con pocos casos. «En el extranjero»: hechos registrados fuera de España; no es una comunidad.</p>
+        <button className="boton" onClick={csv}>Descargar CSV (con fuente y notas)</button>
+      </section>
+      <section className="avisos">
+        <Plegable resumen={`Avisos de este dato (${b.avisos.length})`}><ul>{b.avisos.map((a, i) => <li key={i}>{a}</li>)}</ul></Plegable>
+        {b.nota_fuente && <Plegable resumen="Nota literal de la fuente"><p className="literal">{b.nota_fuente}</p></Plegable>}
+        <p className="fuente">Fuente: {b.fuente}, {b.etiqueta}, tabla <a href={b.url} target="_blank" rel="noreferrer">{b.tabla}</a> (<a href={b.pagina} target="_blank" rel="noreferrer">todos los Balances</a>).
+          Estado: {b.estado}. Fichero de la fuente: {fechaPx(b.fecha_fichero_fuente)}. Descargado: {b.fecha_captura.split("-").reverse().join("/")}.</p>
+      </section>
+    </main>);
 }

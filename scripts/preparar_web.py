@@ -5,6 +5,7 @@ No calcula nada nuevo salvo tasas y porcentajes, siempre sin redondear y con su 
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 
 from comun import DATOS, RAIZ, TERRITORIOS
@@ -32,6 +33,21 @@ AVISOS_COMUNES = {
         "No es comparable con los datos policiales de Interior: son otro universo, otra unidad y otro año de referencia.",
     ],
 }
+
+
+def AVISOS_BALANCE(b: dict) -> list[str]:
+    # Se cita la nota de la fuente solo si la contiene literalmente (si cambia, no se inventa la cita).
+    m = re.search(r"Datos de \d{4} pendientes de consolidar", b["nota_fuente"])
+    return [
+        ("Datos provisionales" + (f": la fuente indica «{m.group(0)}»." if m else ".")
+         + " Pueden cambiar al publicarse los datos anuales consolidados del Portal."),
+        f"Acumulado de {b['meses']}, no un año completo: no se compara con los datos anuales ni se extrapola al año.",
+        "Clasificación propia del Balance (13 categorías, convencional frente a ciber): no coincide con las 44 tipologías del Portal y no se suman entre sí.",
+        "Ejemplo de la diferencia entre provisional y consolidado: el Balance del 4.º trimestre de 2025 dio 2.474.156 infracciones; los datos consolidados del Portal, 2.472.325 (−1.831; −0,07 %).",
+        "Son infracciones penales conocidas por la policía, no todos los delitos que ocurren, y se cuentan donde se registran (incluye población de paso).",
+        "Sin tasas por población: no se calculan para un acumulado parcial del año.",
+        "Variación: la calcula la fuente sobre el mismo periodo del año anterior. Con base cero la fuente publica 100,0 %; aquí se indica «no calculable».",
+    ]
 
 
 def carga(nombre: str) -> dict:
@@ -168,12 +184,20 @@ def main() -> None:
                      "Las tasas por nacionalidad solo se dan para España: no hay población por comunidad, edad simple y nacionalidad (decisión D4)."]
                      if nac_vals else [])}, series)
 
+    # Balance trimestral (D1): bloque aparte, provisional, con su propia clasificación. No entra en «indicadores»
+    # (no se mezcla con los datos anuales en el mismo selector ni en el mismo gráfico).
+    bal = carga("balance.json")
+    ult = {k: v for k, v in bal["ultimo"].items() if k != "dims"}
+    ult.update({"fuente": bal["fuente"], "estado": bal["estado"], "avisos": AVISOS_BALANCE(ult)})
+    (SALIDA / "balance.json").write_text(json.dumps(ult, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    balance_indice = {k: ult[k] for k in ("trimestre", "etiqueta", "meses", "anio", "fecha_captura")}
+
     territorios = [{"cod": c, "nombre": n} for c, (n, _) in TERRITORIOS.items()]
     mapa_ids = {t["ine"]: t["id"] for t in json.loads((DATOS / "territorios.json").read_text(encoding="utf-8"))}
     for t in territorios:
         t["mapa"] = mapa_ids.get(t["cod"])
     indice = {"actualizado": max(i.get("fecha_captura") or "" for i in indicadores), "territorios": territorios,
-              "indicadores": indicadores, "rupturas": json.loads((DATOS / "rupturas.json").read_text(encoding="utf-8"))}
+              "indicadores": indicadores, "balance": balance_indice, "rupturas": json.loads((DATOS / "rupturas.json").read_text(encoding="utf-8"))}
     (SALIDA / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"OK: {len(indicadores)} indicadores en public/datos/")
 
