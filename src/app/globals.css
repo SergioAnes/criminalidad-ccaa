@@ -93,3 +93,10 @@ tr.espana td { font-weight: 700; background: var(--surface-2); }
 .botones-ccaa { display: flex; flex-wrap: wrap; gap: 6px; }
 .cargando { padding: 40px; color: var(--muted); }
 .pie { margin: 24px 0; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+/* Móvil: los desplegables no se salen de la pantalla */
+.controles label { flex: 1 1 220px; min-width: 0; }
+.controles select { width: 100%; }
+@media (max-width: 560px) {
+  .ranking li { grid-template-columns: 112px 1fr 68px; font-size: .8rem; }
+  .t-valor { font-size: 1.7rem; }
+}
