@@ -46,14 +46,14 @@ Publicada en https://criminalidad-ccaa.vercel.app (main, 3/12/2026). `vercel.jso
 se importó cuando main no tenía web y Vercel lo tomó como «Other» (portada 404); no añadir `outputDirectory` (falla). Flujo de datos: `descargar.py` → `extraer_interior.py` / `extraer_ine.py` / `extraer_balance.py`
 (→ `src/data/observaciones/`, con comprobaciones) → `preparar_web.py` (→ `public/datos/indice.json` + un JSON por
 indicador, cargado a demanda) → `npm run build`.
-- Web (`src/components/App.tsx`, React cliente; reglas puras en `src/lib/reglas.ts`): vistas Datos / Tu comunidad /
+- Web (`src/components/App.tsx`, React cliente; reglas puras en `src/lib/reglas.ts`): vistas Datos / Último trimestre (provisional) / Tu comunidad /
   Cómo leer los datos, estado en `#hash`. Mapa solo con tasa o %; Ceuta y Melilla fuera de los tramos; ranking sin
   puestos en «por país»; evolución con rupturas (rojo = no comparable); variación no calculada si cruza una ruptura
   `comparable_con_anteriores: false` (en tipologías, la ruptura afecta al grupo, sus hijos y al total); tabla + CSV.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - Pendiente:
   1. Hecho: tests (`npx.cmd vitest run`, 22): rupturas, variación, cifras publicadas INE e Interior, coherencia.
-  2. Hecho (rama `balance-trimestral`): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
+  2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
      se muestra «no calculable». Sin tasas ni mezcla con los datos anuales.
