@@ -76,6 +76,21 @@ def poblacion() -> dict:
     return pob
 
 
+def poblacion_enero() -> list:
+    """Población total (todas las edades) a 1 de enero por territorio y año: denominador de Interior."""
+    serie, o = cargar("59238.json")
+    filas = []
+    for x in serie:
+        partes = [p.strip() for p in x["Nombre"].split(".")]
+        if "Todas las edades" not in partes:
+            continue
+        ter = partes[0] if partes[0] != "Total" else next(p for p in partes[1:] if p != "Todas las edades")
+        for d in x["Data"]:
+            if fecha(d).endswith("-01-01"):
+                filas.append([territorio(ter), int(fecha(d)[:4]), d["Valor"]])
+    return filas
+
+
 def series(nombre: str, campos) -> list:
     """Filas [*dims, año, valor] a partir del nombre de cada serie (solo «Dato base»)."""
     datos, o = cargar(nombre)
@@ -142,6 +157,12 @@ def main() -> None:
                     "dims": ["dataset", "territorio", "sexo", "nacionalidad", "periodo", "valor", "poblacion", "tasa"],
                     "filas": tasas}
     comprobar(tasas)
+    pe = poblacion_enero()
+    p25 = {(t, a): v for t, a, v in pe}[("00", 2025)]
+    if round(1984908 / p25 * 1000, 1) != 40.4 or round(489248 / p25 * 1000, 1) != 10.0:
+        raise SystemExit("La población a 1 de enero no reproduce las tasas del Balance de Interior (40,4 y 10,0)")
+    sal["poblacion_1_enero"] = {"tabla": "59238", "url": WEB.format(t=59238), "uso": "Denominador de Interior",
+                                "dims": ["territorio", "periodo", "poblacion"], "filas": pe}
     (DATOS / "observaciones" / "ine.json").write_text(json.dumps(sal, ensure_ascii=False, separators=(",", ":")),
                                                      encoding="utf-8")
     print(f"OK: ine.json ({len(filas)} + {len(filas_m)} + {len(filas_d)} filas, {len(tasas)} tasas)")
