@@ -1,0 +1,68 @@
+// Reglas de comparabilidad y formato. Sin dependencias del DOM: se prueban con vitest.
+
+export type Ruptura = {
+  id: string; fuente: string; tablas: string[] | string; territorios: string[] | string;
+  tipologias: string[] | string; desde: number | null; hasta?: number;
+  comparable_con_anteriores: boolean | string; comparable_entre_territorios?: boolean;
+  texto_fuente: string; enlace?: string; efecto_observado?: string; nota_sobre_datos?: string;
+};
+export type Fila = [number | null, number | null, number | null]; // valor, tasa, %
+export type Series = Record<string, Record<string, Record<string, Fila>>>; // dim -> territorio -> año
+
+export const ESPANA = "00";
+export const CCAA17 = ["01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17"];
+
+/** ¿Afecta la ruptura a este indicador, territorio y valor de la dimensión? */
+export function afecta(r: Ruptura, tablas: string[], universo: string, ter: string, dim: string): boolean {
+  const tablaOk = r.tablas === "todas" || r.tablas === "delitos sexuales" || r.fuente === "Todas"
+    || (Array.isArray(r.tablas) && r.tablas.some((t) => tablas.includes(t)));
+  if (!tablaOk) return false;
+  if (r.fuente !== "Todas" && r.fuente !== universo) return false;
+  const terOk = r.territorios === "todos" || (Array.isArray(r.territorios) && r.territorios.includes(ter));
+  if (!terOk) return false;
+  if (r.tablas === "delitos sexuales" || Array.isArray(r.tipologias)) {
+    const tips = Array.isArray(r.tipologias) ? r.tipologias : [];
+    // En tipologías: afecta al grupo, a sus hijos y al total (que los contiene).
+    return dim === "T" || tips.some((t) => dim === t || dim.startsWith(t + "."));
+  }
+  return true;
+}
+
+/** Rupturas con año de inicio en (desde, hasta]: las que se cruzan al comparar dos años. */
+export function rupturasEntre(rs: Ruptura[], tablas: string[], universo: string, ter: string, dim: string, a1: number, a2: number) {
+  const [lo, hi] = a1 < a2 ? [a1, a2] : [a2, a1];
+  return rs.filter((r) => r.desde !== null && r.desde > lo && r.desde <= hi && afecta(r, tablas, universo, ter, dim));
+}
+
+/** Variación porcentual; null si no se puede calcular (falta dato, base cero o ruptura no comparable). */
+export function variacion(v1: number | null | undefined, v2: number | null | undefined, rupturas: Ruptura[]):
+  { valor: number | null; motivo: string | null; avisos: Ruptura[] } {
+  const noComparables = rupturas.filter((r) => r.comparable_con_anteriores === false);
+  const avisos = rupturas.filter((r) => r.comparable_con_anteriores !== false);
+  if (noComparables.length) return { valor: null, motivo: "No comparable: cambio de cobertura de la fuente", avisos: noComparables };
+  if (v1 == null || v2 == null) return { valor: null, motivo: "Sin dato", avisos };
+  if (v1 === 0) return { valor: null, motivo: "No calculable (base cero)", avisos };
+  return { valor: (v2 / v1 - 1) * 100, motivo: null, avisos };
+}
+
+const fmt0 = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt2 = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function formato(v: number | null | undefined, medida: "valor" | "tasa" | "pct"): string {
+  if (v == null || Number.isNaN(v)) return "—";
+  if (medida === "valor") return fmt0.format(v);
+  if (medida === "pct") return fmt1.format(v) + " %";
+  return v < 10 ? fmt2.format(v) : fmt1.format(v);
+}
+export function formatoVar(v: number | null): string {
+  if (v == null) return "—";
+  return (v > 0 ? "+" : v < 0 ? "−" : "") + fmt1.format(Math.abs(v)) + " %";
+}
+
+/** Recuentos pequeños (cálculo propio, NOTES.md): aviso si N<20; sin tasa si N<5. */
+export function calidad(n: number | null | undefined): "ok" | "aviso" | "oculta" {
+  if (n == null) return "ok";
+  if (n < 5) return "oculta";
+  if (n < 20) return "aviso";
+  return "ok";
+}

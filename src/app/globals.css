@@ -1,0 +1,95 @@
+/* Estilos copiados de sanidad-ccaa (misma familia) + lo propio de educación al final. Tres vistas por #hash. */
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #eef2f8;
+  --fg: #142033;
+  --muted: #5b6578;
+  --line: #dde3ee;
+  --accent: #1d4ed8;
+  --accent-soft: #e6edfc;
+  --s1: #2a78d6;
+  --s2: #eb6834;
+  --s3: #1baf7a;
+  --grey-line: #c3cad6;
+  --note: #8a5a00;
+  --note-bg: #fff6e0;
+  --ok: #17694a;
+  --ok-bg: #e3f4ec;
+  --font-display: var(--f-display), var(--f-body), system-ui, sans-serif;
+  --font-body: var(--f-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f131a; --surface: #171c25; --surface-2: #1f2632; --fg: #e8ecf3; --muted: #9aa4b5;
+    --line: #2b3342; --accent: #6b9cf5; --accent-soft: #1d2a45; --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+    --grey-line: #3a4353; --note: #f0c56a; --note-bg: #2e2612; --ok: #6fd3a5; --ok-bg: #15291f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f131a; --surface: #171c25; --surface-2: #1f2632; --fg: #e8ecf3; --muted: #9aa4b5;
+  --line: #2b3342; --accent: #6b9cf5; --accent-soft: #1d2a45; --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --grey-line: #3a4353; --note: #f0c56a; --note-bg: #2e2612; --ok: #6fd3a5; --ok-bg: #15291f; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+a { color: var(--accent); }
+.app { max-width: 1120px; margin: 0 auto; padding: 16px; }
+.cabecera h1 { font-family: var(--font-display); font-size: 1.9rem; margin: 8px 0 4px; }
+.sub { color: var(--muted); margin: 0 0 12px; }
+.pestanas { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.pestanas button, .medidas button, .boton { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.pestanas button { border-bottom: none; border-radius: 8px 8px 0 0; }
+.pestanas button.activa, .medidas button.activa { background: var(--accent); color: #fff; border-color: var(--accent); }
+.controles { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.controles label, .ter-sel { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: 4px; }
+select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); max-width: 100%; }
+.medidas { display: flex; gap: 4px; flex-wrap: wrap; }
+.universo { color: var(--muted); font-size: .9rem; margin: 10px 2px; }
+.etiqueta-propia { color: var(--note); }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0; }
+.tarjeta, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.panel { margin: 12px 0; }
+.panel h3, .panel h2 { margin: 0 0 8px; font-family: var(--font-display); }
+.t-ter { color: var(--muted); font-size: .85rem; }
+.t-valor { font-family: var(--font-display); font-size: 2rem; font-weight: 700; }
+.t-dim { font-size: .85rem; color: var(--muted); }
+.t-var { margin-top: 6px; }
+.t-aviso { margin-top: 6px; font-size: .8rem; color: var(--note); background: var(--note-bg); border-radius: 6px; padding: 4px 6px; }
+.no-comp { color: var(--note); font-size: .85rem; }
+.rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rejilla .panel { margin: 0; }
+@media (max-width: 800px) { .rejilla { grid-template-columns: 1fr; } }
+.mapa, .evolucion { width: 100%; height: auto; }
+.mapa-vacio p { color: var(--muted); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 10px; font-size: .78rem; color: var(--muted); margin-top: 6px; }
+.leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.leyenda i.raya { width: 0; height: 12px; border-left: 2px dashed var(--s2); border-radius: 0; }
+.nota { font-size: .8rem; color: var(--muted); }
+.ranking { list-style: none; padding: 0; margin: 0; }
+.ranking li { display: grid; grid-template-columns: 150px 1fr 80px; gap: 8px; align-items: center; font-size: .85rem; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
+.ranking li.sel { background: var(--accent-soft); font-weight: 600; }
+.ranking li.aparte { color: var(--muted); }
+.r-barra { position: relative; height: 12px; background: var(--surface-2); border-radius: 4px; }
+.r-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s1); border-radius: 4px; }
+.r-barra b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); }
+.r-val { text-align: right; font-variant-numeric: tabular-nums; }
+.eje { font-size: 10px; fill: var(--muted); }
+.rupturas { font-size: .82rem; padding-left: 18px; }
+.rupturas li.no-comp { color: inherit; }
+.rupturas li.no-comp strong { color: var(--s2); }
+.tabla-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+tr.espana td { font-weight: 700; background: var(--surface-2); }
+.boton { margin-top: 10px; }
+.plegable { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.plegable summary { cursor: pointer; font-weight: 600; }
+.plegable-cuerpo { font-size: .9rem; }
+.literal { font-size: .82rem; color: var(--muted); }
+.fuente { font-size: .82rem; color: var(--muted); }
+.botones-ccaa { display: flex; flex-wrap: wrap; gap: 6px; }
+.cargando { padding: 40px; color: var(--muted); }
+.pie { margin: 24px 0; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }

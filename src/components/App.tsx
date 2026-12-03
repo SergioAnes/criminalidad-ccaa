@@ -1,0 +1,313 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import mapa from "@/data/mapa-ccaa.json";
+import {
+  CCAA17, ESPANA, calidad, formato, formatoVar, rupturasEntre, afecta, variacion,
+  type Ruptura, type Series,
+} from "@/lib/reglas";
+
+type Valor = { cod: string; etiqueta: string; nivel: number };
+type Indicador = {
+  id: string; nombre: string; tema: string; universo: string; unidad: string; tabla: string; tablas_rupturas: string[];
+  fuente: string; url: string; estado: string; fecha_fuente?: string; fecha_captura: string; nota_fuente?: string;
+  calculo_propio?: boolean; formula?: string; lugar?: string; sin_ranking?: boolean;
+  dimension: { nombre: string; valores: Valor[]; defecto: string };
+  tasa: string | null; pct?: string; avisos: string[]; periodos: [number, number];
+};
+type Territorio = { cod: string; nombre: string; mapa: string | null };
+type Indice = { actualizado: string; territorios: Territorio[]; indicadores: Indicador[]; rupturas: Ruptura[] };
+type Medida = "valor" | "tasa" | "pct";
+type Estado = { vista: string; ind: string; dim: string; anio: number; medida: Medida; ter: string };
+
+const AZULES = ["#dbe7fb", "#a9c6f3", "#6f9ee6", "#3a73cf", "#1b4aa0"];
+
+function leerHash(): Partial<Estado> {
+  if (typeof window === "undefined") return {};
+  const [vista, q] = window.location.hash.replace(/^#/, "").split("?");
+  const p = new URLSearchParams(q || "");
+  const e: Partial<Estado> = { vista: vista || "datos" };
+  if (p.get("dato")) e.ind = p.get("dato")!;
+  if (p.get("dim")) e.dim = p.get("dim")!;
+  if (p.get("anio")) e.anio = Number(p.get("anio"));
+  if (p.get("medida")) e.medida = p.get("medida") as Medida;
+  if (p.get("ccaa")) e.ter = p.get("ccaa")!;
+  return e;
+}
+
+function Plegable({ resumen, children }: { resumen: string; children: React.ReactNode }) {
+  return (<details className="plegable"><summary>{resumen}</summary><div className="plegable-cuerpo">{children}</div></details>);
+}
+
+export function App() {
+  const [indice, setIndice] = useState<Indice | null>(null);
+  const [series, setSeries] = useState<Record<string, Series>>({});
+  const [e, setE] = useState<Estado>({ vista: "datos", ind: "hechos", dim: "T", anio: 2025, medida: "tasa", ter: "13" });
+
+  useEffect(() => {
+    fetch("/datos/indice.json").then((r) => r.json()).then((ix: Indice) => {
+      setIndice(ix);
+      const h = leerHash();
+      setE((s) => ({ ...s, ...h }));
+    });
+    const alCambiar = () => setE((s) => ({ ...s, ...leerHash() }));
+    window.addEventListener("hashchange", alCambiar);
+    return () => window.removeEventListener("hashchange", alCambiar);
+  }, []);
+
+  const ind = indice?.indicadores.find((i) => i.id === e.ind) ?? indice?.indicadores[0];
+  useEffect(() => {
+    if (ind && !series[ind.id]) fetch(`/datos/${ind.id}.json`).then((r) => r.json()).then((s: Series) => setSeries((x) => ({ ...x, [ind.id]: s })));
+  }, [ind, series]);
+
+  // Estado coherente con el indicador (filtros incompatibles se corrigen, no se inventan)
+  const medidas: Medida[] = ind ? (["valor", ...(ind.tasa ? ["tasa"] : []), ...(ind.pct ? ["pct"] : [])] as Medida[]) : ["valor"];
+  const medida: Medida = medidas.includes(e.medida) ? e.medida : medidas.includes("tasa") ? "tasa" : medidas.includes("pct") ? "pct" : "valor";
+  const dim = ind?.dimension.valores.some((v) => v.cod === e.dim) ? e.dim : ind?.dimension.defecto ?? "T";
+  const anio = ind ? Math.min(Math.max(e.anio, ind.periodos[0]), ind.periodos[1]) : e.anio;
+
+  useEffect(() => {
+    if (!ind) return;
+    const q = new URLSearchParams({ dato: ind.id, dim, anio: String(anio), medida, ccaa: e.ter });
+    const h = `#${e.vista}?${q}`;
+    if (window.location.hash !== h) history.replaceState(null, "", h);
+  }, [ind, dim, anio, medida, e.ter, e.vista]);
+
+  if (!indice || !ind) return <main className="cargando">Cargando datos oficiales…</main>;
+  const s = series[ind.id]?.[dim];
+  const terNombre = (c: string) => indice.territorios.find((t) => t.cod === c)?.nombre ?? c;
+  const idx = { valor: 0, tasa: 1, pct: 2 }[medida];
+  const val = (ter: string, a: number) => s?.[ter]?.[String(a)]?.[idx] ?? null;
+  const n = (ter: string, a: number) => s?.[ter]?.[String(a)]?.[0] ?? null;
+  const set = (p: Partial<Estado>) => setE((x) => ({ ...x, ...p }));
+  const dimEtiqueta = ind.dimension.valores.find((v) => v.cod === dim)?.etiqueta ?? dim;
+  const rup = (ter: string, a1: number, a2: number) => rupturasEntre(indice.rupturas, ind.tablas_rupturas, ind.universo, ter, dim, a1, a2);
+  const notasTer = (ter: string) => indice.rupturas.filter((r) => r.desde === null && afecta(r, ind.tablas_rupturas, ind.universo, ter, dim));
+  const anios: number[] = []; for (let a = ind.periodos[0]; a <= ind.periodos[1]; a++) anios.push(a);
+  const temas = [...new Set(indice.indicadores.map((i) => i.tema))];
+  const medidaTxt = { valor: ind.unidad, tasa: ind.tasa ?? "", pct: ind.pct ?? "" }[medida];
+
+  return (
+    <div className="app">
+      <header className="cabecera">
+        <h1>Criminalidad por comunidades</h1>
+        <p className="sub">Datos oficiales del Ministerio del Interior y del INE. Cada cifra con su fuente, su año y sus límites.</p>
+        <nav className="pestanas">
+          {[["datos", "Datos"], ["comunidad", "Tu comunidad"], ["metodo", "Cómo leer los datos"]].map(([v, t]) => (
+            <button key={v} className={e.vista === v ? "activa" : ""} onClick={() => set({ vista: v })}>{t}</button>))}
+        </nav>
+      </header>
+
+      {e.vista === "datos" && (
+        <main>
+          <section className="controles">
+            <label>Dato
+              <select value={ind.id} onChange={(x) => set({ ind: x.target.value })}>
+                {temas.map((t) => (<optgroup key={t} label={t}>
+                  {indice.indicadores.filter((i) => i.tema === t).map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                </optgroup>))}
+              </select>
+            </label>
+            <label>{ind.dimension.nombre}
+              <select value={dim} onChange={(x) => set({ dim: x.target.value })}>
+                {ind.dimension.valores.map((v) => <option key={v.cod} value={v.cod}>{"  ".repeat(v.nivel)}{v.etiqueta}</option>)}
+              </select>
+            </label>
+            <label>Año
+              <select value={anio} onChange={(x) => set({ anio: Number(x.target.value) })}>
+                {[...anios].reverse().map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </label>
+            <div className="medidas" role="group" aria-label="Medida">
+              {medidas.map((m) => (<button key={m} className={medida === m ? "activa" : ""} onClick={() => set({ medida: m })}>
+                {m === "valor" ? "Número" : m === "tasa" ? "Por 1.000 hab." : "% del total"}</button>))}
+            </div>
+          </section>
+
+          <p className="universo"><strong>{ind.universo === "INE" ? "Condenas (INE)" : "Registro policial (Interior)"}:</strong> {ind.unidad}. {medida !== "valor" && <span>Medida: {medidaTxt}.</span>}
+            {ind.calculo_propio && <span className="etiqueta-propia"> Cálculo propio: {ind.formula}</span>}</p>
+
+          {!s ? <p className="cargando">Cargando…</p> : (<>
+            <Tarjetas {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter }} />
+            <div className="rejilla">
+              <Mapa {...{ ind, anio, val, medida, terNombre, onSel: (t: string) => set({ ter: t }), sel: e.ter }} />
+              <Ranking {...{ ind, anio, val, n, medida, terNombre, sel: e.ter, onSel: (t: string) => set({ ter: t }) }} />
+            </div>
+            <Evolucion {...{ ind, anios, val, medida, terNombre, ter: e.ter, ruptAll: indice.rupturas, dim, onTer: (t: string) => set({ ter: t }) }} />
+            <Tabla {...{ ind, anio, s, rup, terNombre, dimEtiqueta, medidas }} />
+          </>)}
+
+          <section className="avisos">
+            <Plegable resumen={`Avisos de este dato (${ind.avisos.length + notasTer(e.ter).length})`}>
+              <ul>{ind.avisos.map((a, i) => <li key={i}>{a}</li>)}
+                {notasTer(e.ter).map((r) => <li key={r.id}><strong>{terNombre(e.ter)}:</strong> {r.texto_fuente}</li>)}</ul>
+            </Plegable>
+            {ind.nota_fuente && <Plegable resumen="Nota literal de la fuente"><p className="literal">{ind.nota_fuente}</p></Plegable>}
+            <p className="fuente">Fuente: {ind.fuente}, tabla <a href={ind.url} target="_blank" rel="noreferrer">{ind.tabla}</a>.
+              Estado: {ind.estado}. {ind.fecha_fuente && `Fichero de la fuente: ${ind.fecha_fuente.replace(/(\d{4})(\d\d)(\d\d)/, "$3/$2/$1")}. `}
+              Descargado: {ind.fecha_captura.split("-").reverse().join("/")}.</p>
+          </section>
+        </main>
+      )}
+      {e.vista === "comunidad" && <Comunidad {...{ indice, e, set }} />}
+      {e.vista === "metodo" && <Metodo indice={indice} />}
+      <footer className="pie">Web neutral con datos oficiales. Describe; no atribuye causas. Actualizado con datos descargados el {indice.actualizado.split("-").reverse().join("/")}.</footer>
+    </div>
+  );
+}
+
+type P = { ind: Indicador; anio: number; val: (t: string, a: number) => number | null; n: (t: string, a: number) => number | null;
+  medida: Medida; terNombre: (c: string) => string };
+
+function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter }: P & { rup: (t: string, a: number, b: number) => Ruptura[]; dimEtiqueta: string; ter: string }) {
+  const tarjeta = (t: string) => {
+    const v = variacion(val(t, anio - 1), val(t, anio), rup(t, anio - 1, anio));
+    const q = calidad(n(t, anio));
+    return (
+      <div className="tarjeta" key={t}>
+        <div className="t-ter">{terNombre(t)} · {anio}</div>
+        <div className="t-valor">{medida === "tasa" && q === "oculta" ? "—" : formato(val(t, anio), medida)}</div>
+        <div className="t-dim">{dimEtiqueta}</div>
+        <div className="t-var">{anio > ind.periodos[0] ? (v.valor != null ? <>Respecto a {anio - 1}: <strong>{medida === "pct" ? `${(val(t, anio)! - val(t, anio - 1)! >= 0 ? "+" : "−")}${Math.abs(val(t, anio)! - val(t, anio - 1)!).toLocaleString("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} puntos` : formatoVar(v.valor)}</strong></> : <span className="no-comp">{v.motivo}</span>) : null}</div>
+        {[...v.avisos].map((r) => <div className="t-aviso" key={r.id}>⚠ {r.desde}: {r.texto_fuente.slice(0, 160)}{r.texto_fuente.length > 160 ? "…" : ""}</div>)}
+        {q === "aviso" && <div className="t-aviso">Recuento pequeño (menos de 20): la cifra puede variar mucho de un año a otro.</div>}
+      </div>);
+  };
+  return <section className="tarjetas">{tarjeta(ESPANA)}{ter !== ESPANA && tarjeta(ter)}</section>;
+}
+
+function Mapa({ ind, anio, val, medida, terNombre, onSel, sel }: Omit<P, "n"> & { onSel: (t: string) => void; sel: string }) {
+  if (medida === "valor" || ind.sin_ranking) return (
+    <section className="panel mapa-vacio"><h3>Mapa</h3><p>El mapa solo se colorea con tasas o porcentajes: un recuento depende sobre todo del tamaño de cada comunidad.{ind.sin_ranking ? " En este dato no hay un denominador compatible." : " Elige «Por 1.000 hab.» o «% del total»."}</p></section>);
+  const vals = CCAA17.map((t) => val(t, anio)).filter((v): v is number => v != null).sort((a, b) => a - b);
+  const corte = (q: number) => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))];
+  const cortes = [0.2, 0.4, 0.6, 0.8].map(corte);
+  const color = (v: number | null) => v == null ? "var(--surface-2)" : AZULES[cortes.filter((c) => v >= c).length];
+  const porMapa: Record<string, string> = { ES: "00", AN: "01", AR: "02", AS: "03", IB: "04", CN: "05", CB: "06", CL: "07", CM: "08", CT: "09", VC: "10", EX: "11", GA: "12", MD: "13", MC: "14", NC: "15", PV: "16", RI: "17", CE: "18", ML: "19" };
+  return (
+    <section className="panel"><h3>Mapa · {anio}</h3>
+      <svg viewBox={`0 0 ${mapa.w} ${mapa.h}`} role="img" aria-label={`Mapa de ${ind.nombre}, ${anio}`} className="mapa">
+        {mapa.regiones.map((r) => {
+          const t = porMapa[r.id]; if (!t) return <path key={r.id} d={r.d} fill="none" stroke="var(--line)" />;
+          const aparte = t === "18" || t === "19";
+          const v = val(t, anio);
+          return (<path key={r.id} d={r.d} fill={aparte ? "var(--surface-2)" : color(v)} stroke={sel === t ? "var(--fg)" : "var(--surface)"} strokeWidth={sel === t ? 1.6 : 0.6}
+            onClick={() => onSel(t)} style={{ cursor: "pointer" }}><title>{terNombre(t)}: {formato(v, medida)}{aparte ? " (aparte: no cuenta para los colores)" : ""}</title></path>);
+        })}
+      </svg>
+      <div className="leyenda">{AZULES.map((c, i) => <span key={c}><i style={{ background: c }} />{i === 0 ? `< ${formato(cortes[0], medida)}` : i === 4 ? `≥ ${formato(cortes[3], medida)}` : `${formato(cortes[i - 1], medida)}–${formato(cortes[i], medida)}`}</span>)}</div>
+      <p className="nota">Cinco tramos con el mismo número de comunidades. Ceuta y Melilla, en gris: muy poca población; no cuentan para los tramos.</p>
+    </section>);
+}
+
+function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel }: P & { sel: string; onSel: (t: string) => void }) {
+  const filas = [...CCAA17, "18", "19"].map((t) => ({ t, v: val(t, anio) }));
+  if (!ind.sin_ranking) filas.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  else filas.sort((a, b) => terNombre(a.t).localeCompare(terNombre(b.t), "es"));
+  const max = Math.max(...filas.map((f) => f.v ?? 0), val(ESPANA, anio) ?? 0) || 1;
+  const esp = val(ESPANA, anio);
+  return (
+    <section className="panel"><h3>{ind.sin_ranking ? "Por comunidad (orden alfabético, sin puestos)" : "Comparación entre comunidades"} · {anio}</h3>
+      <ol className="ranking">
+        {filas.map(({ t, v }) => (
+          <li key={t} className={(sel === t ? "sel " : "") + (t === "18" || t === "19" ? "aparte" : "")} onClick={() => onSel(t)}>
+            <span className="r-nom">{terNombre(t)}</span>
+            <span className="r-barra"><i style={{ width: `${((v ?? 0) / max) * 100}%` }} />{medida !== "valor" && esp != null && <b style={{ left: `${(esp / max) * 100}%` }} title={`España: ${formato(esp, medida)}`} />}</span>
+            <span className="r-val">{medida === "tasa" && calidad(n(t, anio)) === "oculta" ? "—" : formato(v, medida)}</span>
+          </li>))}
+      </ol>
+      {medida !== "valor" && <p className="nota">La raya vertical es el dato oficial de España ({formato(esp, medida)}), no la media de las comunidades.</p>}
+    </section>);
+}
+
+function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, onTer }: Omit<P, "anio" | "n"> & { anios: number[]; ter: string; ruptAll: Ruptura[]; dim: string; onTer: (t: string) => void }) {
+  const W = 640, H = 240, m = { l: 56, r: 16, t: 16, b: 28 };
+  const lineas = [ESPANA, ...(ter !== ESPANA ? [ter] : [])];
+  // Con número, España y una comunidad no caben en la misma escala: se dibuja solo el territorio elegido.
+  const dibujar = medida === "valor" && ter !== ESPANA ? [ter] : lineas;
+  const vs = dibujar.flatMap((t) => anios.map((a) => val(t, a))).filter((v): v is number => v != null);
+  const max = Math.max(...vs, 0) * 1.08 || 1;
+  const x = (a: number) => m.l + ((a - anios[0]) / Math.max(1, anios.length - 1)) * (W - m.l - m.r);
+  const y = (v: number) => H - m.b - (v / max) * (H - m.t - m.b);
+  const rs = [...new Map(dibujar.flatMap((t) => rupturasEntre(ruptAll, ind.tablas_rupturas, ind.universo, t, dim, anios[0] - 1, anios[anios.length - 1])).map((r) => [r.id, r])).values()];
+  const colores = ["var(--s1)", "var(--s2)"];
+  return (
+    <section className="panel"><h3>Evolución {anios[0]}–{anios[anios.length - 1]}</h3>
+      <label className="ter-sel">Comunidad <select value={ter} onChange={(x) => onTer(x.target.value)}>
+        {[ESPANA, ...CCAA17, "18", "19"].map((t) => <option key={t} value={t}>{terNombre(t)}</option>)}</select></label>
+      <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label={`Evolución de ${ind.nombre}`}>
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={m.l} x2={W - m.r} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={m.l - 6} y={y(max * f) + 4} textAnchor="end" className="eje">{formato(max * f, medida === "valor" ? "valor" : "tasa")}</text></g>)}
+        {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
+        {rs.map((r) => r.desde != null && (<g key={r.id}><line x1={x(r.desde - 0.5)} x2={x(r.desde - 0.5)} y1={m.t} y2={H - m.b} stroke={r.comparable_con_anteriores === false ? "var(--s2)" : "var(--grey-line)"} strokeDasharray="4 3" /><title>{r.desde}: {r.texto_fuente}</title></g>))}
+        {dibujar.map((t, i) => {
+          const pts = anios.map((a) => [a, val(t, a)] as const).filter(([, v]) => v != null) as [number, number][];
+          return <g key={t}><polyline fill="none" stroke={colores[dibujar.length === 1 && t !== ESPANA ? 1 : i]} strokeWidth={2.2} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
+            {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={2.6} fill={colores[dibujar.length === 1 && t !== ESPANA ? 1 : i]}><title>{terNombre(t)} {a}: {formato(v, medida)}</title></circle>)}</g>;
+        })}
+      </svg>
+      <div className="leyenda">{dibujar.map((t, i) => <span key={t}><i style={{ background: colores[dibujar.length === 1 && t !== ESPANA ? 1 : i] }} />{terNombre(t)}</span>)}
+        {rs.length > 0 && <span><i className="raya" />Cambio en la serie (rojo: no comparable)</span>}</div>
+      {rs.length > 0 && <ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{r.desde}{r.comparable_con_anteriores === false ? " · no comparable con años anteriores" : " · comparar con cautela"}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul>}
+    </section>);
+}
+
+function Tabla({ ind, anio, s, rup, terNombre, dimEtiqueta, medidas }: { ind: Indicador; anio: number; s: Series[string]; rup: (t: string, a: number, b: number) => Ruptura[]; terNombre: (c: string) => string; dimEtiqueta: string; medidas: Medida[] }) {
+  const ters = [ESPANA, ...CCAA17, "18", "19", "EX", "DE"].filter((t) => s[t]);
+  const fila = (t: string) => {
+    const f = s[t]?.[String(anio)] ?? [null, null, null];
+    const v = variacion(s[t]?.[String(anio - 1)]?.[0], f[0], rup(t, anio - 1, anio));
+    return { t, f, v };
+  };
+  const filas = ters.map(fila);
+  const csv = () => {
+    const cab = ["territorio", "periodo", ind.dimension.nombre, "valor", ...(medidas.includes("tasa") ? ["tasa_por_1000"] : []), ...(medidas.includes("pct") ? ["pct_del_total"] : []), "variacion_anual_pct", "nota_variacion", "unidad", "fuente", "tabla", "url", "estado"];
+    const lineas = filas.map(({ t, f, v }) => [terNombre(t), anio, dimEtiqueta, f[0] ?? "", ...(medidas.includes("tasa") ? [f[1] ?? ""] : []), ...(medidas.includes("pct") ? [f[2] ?? ""] : []), v.valor ?? "", v.motivo ?? "", ind.unidad, ind.fuente, ind.tabla, ind.url, ind.estado]);
+    const texto = [cab, ...lineas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + texto], { type: "text/csv;charset=utf-8" }));
+    a.download = `${ind.id}-${anio}.csv`; a.click();
+  };
+  return (
+    <section className="panel"><h3>Tabla · {anio} · {dimEtiqueta}</h3>
+      <div className="tabla-scroll"><table>
+        <thead><tr><th>Territorio</th><th>Número</th>{medidas.includes("tasa") && <th>Por 1.000</th>}{medidas.includes("pct") && <th>% del total</th>}<th>Variación anual</th></tr></thead>
+        <tbody>{filas.map(({ t, f, v }) => (<tr key={t} className={t === ESPANA ? "espana" : ""}>
+          <td>{terNombre(t)}</td><td>{formato(f[0], "valor")}</td>
+          {medidas.includes("tasa") && <td>{calidad(f[0]) === "oculta" ? "—" : formato(f[1], "tasa")}</td>}
+          {medidas.includes("pct") && <td>{formato(f[2], "pct")}</td>}
+          <td>{v.valor != null ? formatoVar(v.valor) : <span className="no-comp">{v.motivo}</span>}</td></tr>))}</tbody>
+      </table></div>
+      <button className="boton" onClick={csv}>Descargar CSV (con fuente y notas)</button>
+    </section>);
+}
+
+function Comunidad({ indice, e, set }: { indice: Indice; e: Estado; set: (p: Partial<Estado>) => void }) {
+  return (<main className="panel"><h2>Tu comunidad</h2><p>Elige tu comunidad y consulta cada dato en la pestaña «Datos»: allí se compara con España y se marcan los cambios de serie.</p>
+    <div className="botones-ccaa">{[...CCAA17, "18", "19"].map((t) => <button key={t} className="boton" onClick={() => set({ ter: t, vista: "datos" })}>{indice.territorios.find((x) => x.cod === t)?.nombre}</button>)}</div>
+    <p className="nota">Seleccionada ahora: {indice.territorios.find((x) => x.cod === e.ter)?.nombre}.</p></main>);
+}
+
+function Metodo({ indice }: { indice: Indice }) {
+  return (<main className="panel metodo"><h2>Cómo leer los datos</h2>
+    <Plegable resumen="Tres universos que no se suman ni se comparan entre sí">
+      <ul><li><strong>Infracciones registradas (Interior):</strong> hechos conocidos por la policía. No son todos los delitos (muchos no se denuncian) ni condenas.</li>
+        <li><strong>Detenciones e investigados (Interior):</strong> actuaciones policiales, no personas distintas ni culpables. Presunción de inocencia.</li>
+        <li><strong>Población condenada (INE):</strong> personas con sentencia firme inscrita en el año; el delito puede ser anterior y el territorio es el del juzgado.</li></ul>
+      <p>No se calculan «tasas de conversión» de detenidos a condenados ni se cruzan tablas de universos distintos.</p></Plegable>
+    <Plegable resumen="Nacionalidad: qué se puede saber y qué no">
+      <ul><li>Ninguna fuente oficial publica el cruce <strong>país concreto × tipo de delito × comunidad</strong>. La web no lo estima.</li>
+        <li>Interior publica, por separado: país × comunidad (sin tipo de delito) y extranjeros en conjunto × tipo de delito × comunidad.</li>
+        <li>El INE no publica países: solo española, extranjera y grupos (UE, África, América…).</li>
+        <li>Nacionalidad no es país de nacimiento, origen ni situación administrativa. Las diferencias observadas no indican causas.</li>
+        <li>Para detenciones no se dan tasas por población: incluyen a no residentes y cuentan actuaciones, no personas.</li></ul></Plegable>
+    <Plegable resumen="Tasas: cada organismo usa su población de referencia">
+      <ul><li><strong>Interior:</strong> población residente a 1 de enero del año (comprobado: reproduce 40,4 y 10,0 por 1.000 del Balance de 2025).</li>
+        <li><strong>INE:</strong> población residente a 1 de julio del año, de 18 y más años (adultos) o de 14 a 17 (menores). Comprobado: reproduce las 25 tasas publicadas para 2025.</li>
+        <li>Con recuentos de menos de 5 no se da tasa; de menos de 20, se avisa (criterio propio).</li></ul></Plegable>
+    <Plegable resumen={`Cambios en las series (${indice.rupturas.length})`}>
+      <ul>{indice.rupturas.map((r) => <li key={r.id}><strong>{r.desde ?? "Todos los años"} · {r.comparable_con_anteriores === false ? "no comparable con años anteriores" : r.comparable_con_anteriores === true ? "comparable en el tiempo; no entre territorios" : "comparar con cautela"}:</strong> {r.texto_fuente} {r.enlace && <a href={r.enlace} target="_blank" rel="noreferrer">BOE</a>}</li>)}</ul></Plegable>
+    <Plegable resumen="Fuentes">
+      <ul><li><a href="https://estadisticasdecriminalidad.ses.mir.es/" target="_blank" rel="noreferrer">Portal Estadístico de Criminalidad, Ministerio del Interior</a> (datos consolidados).</li>
+        <li><a href="https://www.ine.es/dyngs/Prensa/EPCAEPCM2025.htm" target="_blank" rel="noreferrer">INE, Estadística de la Población Condenada 2025</a> y Estadística Continua de Población.</li></ul></Plegable>
+  </main>);
+}
