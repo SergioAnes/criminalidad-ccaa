@@ -42,7 +42,8 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
 
 ## Estado (3/12/2026) y siguiente paso
 
-Rama `fase1-datos` (no unida a `main`). Flujo de datos: `descargar.py` → `extraer_interior.py` / `extraer_ine.py`
+Publicada en https://criminalidad-ccaa.vercel.app (main, 3/12/2026). `vercel.json` declara `framework: nextjs`: el proyecto
+se importó cuando main no tenía web y Vercel lo tomó como «Other» (portada 404); no añadir `outputDirectory` (falla). Flujo de datos: `descargar.py` → `extraer_interior.py` / `extraer_ine.py`
 (→ `src/data/observaciones/`, con comprobaciones) → `preparar_web.py` (→ `public/datos/indice.json` + un JSON por
 indicador, cargado a demanda) → `npm run build`.
 - Web (`src/components/App.tsx`, React cliente; reglas puras en `src/lib/reglas.ts`): vistas Datos / Tu comunidad /
