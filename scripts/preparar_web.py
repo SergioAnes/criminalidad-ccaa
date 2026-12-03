@@ -9,6 +9,7 @@ import re
 from collections import defaultdict
 
 from comun import DATOS, RAIZ, TERRITORIOS
+from fichas import ficha
 
 SALIDA = RAIZ / "public" / "datos"
 INTERIOR_TASA = "por 1.000 habitantes · población residente a 1 de enero (INE), criterio del Balance de Interior · cálculo propio · desde 2012 (serie de población del INE usada)"
@@ -28,7 +29,7 @@ AVISOS_COMUNES = {
         "Incluye a personas no residentes. Por eso no se calculan tasas por población residente (decisión D3).",
     ],
     "ine": [
-        "Personas con sentencia firme inscrita en el año en el Registro Central de Penados; el delito puede ser de años anteriores.",
+        "Se toma el año de inscripción de la sentencia firme. Los hechos pueden corresponder a años anteriores.",
         "El territorio es el del órgano judicial que condena, no la residencia de la persona ni el lugar del delito.",
         "No es comparable con los datos policiales de Interior: son otro universo, otra unidad y otro año de referencia.",
     ],
@@ -67,10 +68,15 @@ def main() -> None:
     orden = lambda c: [0] if c == "T" else [int(x) + 1 for x in c.split(".")]
     tip.sort(key=lambda x: orden(x["cod"]))
     indicadores = []
+    resumen = {}
 
     def guardar(meta: dict, series: dict) -> None:
         anios = sorted({int(a) for d in series.values() for t in d.values() for a in t})
         meta["periodos"] = [anios[0], anios[-1]]
+        meta["ficha"] = ficha(meta["id"])
+        total = series[meta["dimension"]["defecto"]]
+        resumen[meta["id"]] = {ter: {a: fila[0] for a, fila in filas.items()}
+                               for ter, filas in total.items() if ter in TERRITORIOS and ter.isdigit()}
         (SALIDA / f"{meta['id']}.json").write_text(json.dumps(series, ensure_ascii=False, separators=(",", ":")),
                                                   encoding="utf-8")
         indicadores.append(meta)
@@ -122,7 +128,7 @@ def main() -> None:
     for clave, id_, nombre, extra in (
         ("detenciones_extranjeros", "det_extranjeros", "Detenciones e investigados de nacionalidad extranjera", []),
         ("detenciones_no_extranjeros", "det_no_extranjeros", "No extranjeros (cálculo propio: total menos extranjeros)",
-         ["Interior no publica la cifra de españoles: se obtiene restando a todas las detenciones las de extranjeros, con la misma cobertura."]),
+         ["Se resta el recuento de extranjeros al total de actuaciones del mismo ámbito. El resultado se publica como «no extranjeros» y no permite identificar la nacionalidad de cada caso."]),
     ):
         m, s = interior(clave, id_, nombre, "Detenciones e investigados", AVISOS_COMUNES["interior_detenciones"] + extra,
                         extra={"pct": "% del total de detenciones e investigados del mismo territorio, año y tipología"})
@@ -199,6 +205,7 @@ def main() -> None:
     indice = {"actualizado": max(i.get("fecha_captura") or "" for i in indicadores), "territorios": territorios,
               "indicadores": indicadores, "balance": balance_indice, "rupturas": json.loads((DATOS / "rupturas.json").read_text(encoding="utf-8"))}
     (SALIDA / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (SALIDA / "resumen.json").write_text(json.dumps(resumen, separators=(",", ":")), encoding="utf-8")
     print(f"OK: {len(indicadores)} indicadores en public/datos/")
 
 

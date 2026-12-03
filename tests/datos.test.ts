@@ -58,6 +58,24 @@ describe("Balance trimestral (provisional, D1)", () => {
 });
 
 describe("coherencia", () => {
+  it("cada ficha enlaza la metodología descargada y distingue definición, medida y límites", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "datos-originales", "manifest.json"), "utf8"));
+    for (const i of indice.indicadores) {
+      expect([i.ficha.mide, i.ficha.limite, i.ficha.definicion].every(Boolean), i.id).toBe(true);
+      expect(manifest).toContainEqual(expect.objectContaining({ fuente: "metodologia", url: i.ficha.url, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }));
+    }
+  });
+  it("el resumen territorial reproduce el total de cada serie para cada territorio y año", () => {
+    const resumen = leer("resumen.json");
+    expect(Object.keys(resumen).sort()).toEqual(indice.indicadores.map((i: { id: string }) => i.id).sort());
+    for (const i of indice.indicadores) {
+      const datos = leer(i.id + ".json")[i.dimension.defecto];
+      const esperado = Object.fromEntries(indice.territorios.filter((t: { mapa: string | null }) => t.mapa)
+        .map(({ cod }: { cod: string }) => [cod, Object.fromEntries(Object.entries(datos[cod] as Record<string, number[]>)
+          .map(([anio, fila]) => [anio, fila[0]]))]));
+      expect(resumen[i.id], i.id).toEqual(esperado);
+    }
+  });
   it("cada indicador tiene fuente con enlace, unidad, estado y avisos", () => {
     for (const i of indice.indicadores) {
       expect(i.url, i.id).toMatch(/^https:\/\//);

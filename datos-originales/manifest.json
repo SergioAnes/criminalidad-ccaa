@@ -206,5 +206,53 @@
     "fecha_captura": "2026-12-03",
     "bytes": 9885,
     "sha256": "d6ea39a60eda11078639925bc16d871f809e73b5a0192d0b8e13f7ff00b69f9d"
+  },
+  {
+    "fuente": "metodologia",
+    "fichero": "metodologia/2026-12-04/hechos.pdf",
+    "url": "https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/dam/jcr:87394ffd-e01e-4332-ac0b-2cae4d852fc9/02_01_Metodolog%C3%ADa_Hechos%20Conocidos%202026.pdf",
+    "fecha_captura": "2026-12-04",
+    "bytes": 229896,
+    "sha256": "4383753d3cdc041ede1f85f7f01f2ef1fa3cc6a94454930a1bf9598315d25f73"
+  },
+  {
+    "fuente": "metodologia",
+    "fichero": "metodologia/2026-12-04/esclarecidos.pdf",
+    "url": "https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/dam/jcr:bcd88e41-d513-4f15-8676-860c7980222f/02_02_Metodolog%C3%ADa_Hechos%20Esclarecidos%202026.pdf",
+    "fecha_captura": "2026-12-04",
+    "bytes": 229902,
+    "sha256": "46270cb12d45849c33c3b384bae18196dac7e6d0eefd453e3229324468b379b0"
+  },
+  {
+    "fuente": "metodologia",
+    "fichero": "metodologia/2026-12-04/detenciones.pdf",
+    "url": "https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/dam/jcr:9cd5a1e5-5ca5-45bc-92ab-ed75d8ce5a15/02_03_Metodolog%C3%ADa_Detenciones_e_investigados%202026.pdf",
+    "fecha_captura": "2026-12-04",
+    "bytes": 229926,
+    "sha256": "9807b3b4c7f66dcac81a592bb44499db897e51e40c8ccaf82d01e9e3fce5bf91"
+  },
+  {
+    "fuente": "metodologia",
+    "fichero": "metodologia/2026-12-04/ciber.pdf",
+    "url": "https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/dam/jcr:d96d4063-98d8-4647-8c76-d46a331a4ba3/03_Metodolog%C3%ADa_Cibercriminalidad%202026.pdf",
+    "fecha_captura": "2026-12-04",
+    "bytes": 226887,
+    "sha256": "cb296e18637c09ab050cfbde62255b4150d38a68a69dcfd7d714b6f66f6e0896"
+  },
+  {
+    "fuente": "metodologia",
+    "fichero": "metodologia/2026-12-04/adultos.pdf",
+    "url": "https://www.ine.es/metodologia/t18/t1830466.pdf",
+    "fecha_captura": "2026-12-04",
+    "bytes": 237816,
+    "sha256": "b636dcd93c260d8a87e7e86b9d7cd8683fe57245ee6762594faa5a509f1cb556"
+  },
+  {
+    "fuente": "metodologia",
+    "fichero": "metodologia/2026-12-04/menores.pdf",
+    "url": "https://www.ine.es/metodologia/t18/t1830467.pdf",
+    "fecha_captura": "2026-12-04",
+    "bytes": 228839,
+    "sha256": "3c3c4c615d023b9b0159b072e77d1f998f4d8158cf729d1ec262f55e9386b730"
   }
 ]

@@ -1,6 +1,6 @@
 """Descarga los originales oficiales a datos-originales/<fuente>/<fecha>/ y anota URL, fecha y sha256 en manifest.json.
 
-Uso: python scripts/descargar.py [interior] [ine] [balance]
+Uso: python scripts/descargar.py [interior] [ine] [balance] [metodologia]
 Los originales no se editan nunca. Solo biblioteca estándar.
 """
 from __future__ import annotations
@@ -20,6 +20,15 @@ MANIFEST = ORIGINALES / "manifest.json"
 
 PX = "https://estadisticasdecriminalidad.ses.mir.es/sec/jaxiPx/files/_px/es/px/{carpeta}/l0/{tabla}.px?nocab=1"
 INE = "https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/{tabla}{filtro}"
+DOCUMENTOS = "https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/dam/jcr:"
+METODOLOGIAS = {
+    "hechos": DOCUMENTOS + "87394ffd-e01e-4332-ac0b-2cae4d852fc9/02_01_Metodolog%C3%ADa_Hechos%20Conocidos%202026.pdf",
+    "esclarecidos": DOCUMENTOS + "bcd88e41-d513-4f15-8676-860c7980222f/02_02_Metodolog%C3%ADa_Hechos%20Esclarecidos%202026.pdf",
+    "detenciones": DOCUMENTOS + "9cd5a1e5-5ca5-45bc-92ab-ed75d8ce5a15/02_03_Metodolog%C3%ADa_Detenciones_e_investigados%202026.pdf",
+    "ciber": DOCUMENTOS + "d96d4063-98d8-4647-8c76-d46a331a4ba3/03_Metodolog%C3%ADa_Cibercriminalidad%202026.pdf",
+    "adultos": "https://www.ine.es/metodologia/t18/t1830466.pdf",
+    "menores": "https://www.ine.es/metodologia/t18/t1830467.pdf",
+}
 
 # Interior: tablas por CCAA (impares). Ver NOTES.md, sección 2.1.
 INTERIOR = {
@@ -113,6 +122,8 @@ def ultimo_trimestre() -> str:
 def guardar(fuente: str, nombre: str, url: str, manifest: list) -> None:
     hoy = dt.date.today().isoformat()
     datos = bajar(url)
+    if nombre.endswith(".pdf") and not datos.startswith(b"%PDF-"):
+        raise SystemExit(f"{url}: la respuesta no es un PDF")
     ruta = ORIGINALES / fuente / hoy / nombre
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_bytes(datos)
@@ -124,7 +135,7 @@ def guardar(fuente: str, nombre: str, url: str, manifest: list) -> None:
 
 
 def main() -> None:
-    fuentes = sys.argv[1:] or ["interior", "ine", "balance"]
+    fuentes = sys.argv[1:] or ["interior", "ine", "balance", "metodologia"]
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else []
     if "interior" in fuentes:
         for tabla, carpeta in INTERIOR.items():
@@ -135,6 +146,9 @@ def main() -> None:
     if "balance" in fuentes:
         for t in sorted({ultimo_trimestre(), CIERRE_VERIFICADO}):
             guardar("balance", f"balance_{t}_ccaa.px", balance_ccaa(t), manifest)
+    if "metodologia" in fuentes:
+        for clave, url in METODOLOGIAS.items():
+            guardar("metodologia", f"{clave}.pdf", url, manifest)
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

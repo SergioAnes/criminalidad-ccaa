@@ -66,6 +66,20 @@ select { min-width: 0; max-width: 100%; padding: 7px 9px; border-radius: 8px; bo
 .tarjeta, .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); }
 .tarjeta { padding: 16px 18px; border-radius: 14px; }
 .tarjeta.elegida, .territorio select { border-color: var(--accent); }
+.ficha-indicador dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; max-width: 85ch; }
+.ficha-indicador dt { font-weight: 700; }
+.ficha-indicador dd { margin: 0; }
+.grupo-anual { margin: 24px 0; }
+.grupo-anual h2 { font-size: 1.3rem; margin-bottom: 12px; }
+.filas-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 12px; align-items: start; }
+.resumen-indicador h3 { margin: 0; font-size: 1.03rem; }
+.resumen-indicador .t-valor { font-size: 1.55rem; }
+.resumen-indicador .plegable { margin: 12px 0 0; }
+.resumen-indicador .fuente, .tarjetas .fuente { margin: 6px 0; }
+@media (max-width: 600px) {
+  .ficha-indicador dl { grid-template-columns: 1fr; gap: 2px; }
+  .ficha-indicador dd + dt { margin-top: 10px; }
+}
 .territorio select { justify-self: start; font-weight: 700; }
 .panel { margin: 20px 0; border-radius: 18px; padding: 20px; }
 .panel h3, .panel h2 { margin: 0; font-size: 1.25rem; }

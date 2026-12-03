@@ -6,6 +6,12 @@ const R = rupturas as Ruptura[];
 const DET = ["03001"];
 
 describe("rupturas de serie", () => {
+  it("la ampliación de cobertura de 05001 en 2015 bloquea la variación solo en los territorios afectados", () => {
+    for (const ter of ["09", "16", "00", "13"]) {
+      const rs = rupturasEntre(R, ["05001"], "Interior", ter, "TOTAL grupo penal", 2014, 2015);
+      expect(rs.some((r) => r.comparable_con_anteriores === false)).toBe(ter !== "13");
+    }
+  });
   it("País Vasco 2024→2025 en detenciones no es comparable (Ertzaintza)", () => {
     const rs = rupturasEntre(R, DET, "Interior", "16", "T", 2024, 2025);
     expect(rs.map((r) => r.id)).toContain("ertzaintza-investigados-2025");

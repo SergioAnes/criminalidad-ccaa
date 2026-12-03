@@ -40,7 +40,7 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
 
 - `python scripts/descargar.py`, `python scripts/extraer_*.py`. En PowerShell, `npm.cmd` / `npx.cmd`.
 
-## Estado (3/12/2026) y siguiente paso
+## Estado (4/12/2026) y siguiente paso
 
 Publicada en https://criminalidad-ccaa.vercel.app (main, 3/12/2026). `vercel.json` declara `framework: nextjs`: el proyecto
 se importó cuando main no tenía web y Vercel lo tomó como «Other» (portada 404); no añadir `outputDirectory` (falla). Flujo de datos: `descargar.py` → `extraer_interior.py` / `extraer_ine.py` / `extraer_balance.py`
@@ -51,12 +51,21 @@ indicador, cargado a demanda) → `npm run build`.
   puestos en «por país»; evolución con rupturas (rojo = no comparable); variación no calculada si cruza una ruptura
   `comparable_con_anteriores: false` (en tipologías, la ruptura afecta al grupo, sus hijos y al total); tabla + CSV.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
-- Pendiente:
+- La portada rediseñada y el detalle territorial de un indicador están publicados en main (`03494d8`).
+- Seguimiento por bloques:
   1. Hecho: tests (`npx.cmd vitest run`, 22): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
      se muestra «no calculable». Sin tasas ni mezcla con los datos anuales.
-  3. Fichas de indicador más completas (definición, qué no mide) y «Tu comunidad» con ficha propia.
+  3. Terminado en la rama `fichas-indicadores-comunidades`, pendiente del «sí» del propietario para publicar.
+     Los diez indicadores anuales tienen definición oficial resumida con enlace al PDF, alcance y límites.
+     `python scripts/descargar.py metodologia` archiva seis documentos oficiales con su huella en el manifest.
+     `preparar_web.py` requiere esos originales y genera también `public/datos/resumen.json` desde los totales
+     de cada serie. «Tu comunidad» muestra los recuentos del mismo año en tres grupos, con unidad, territorio,
+     fecha de captura, estado, enlaces, avisos y acceso al detalle. Fuera de cobertura indica «Sin dato».
+     La tabla 05001 identifica una ampliación de cobertura en 2015 que afecta a Cataluña, País Vasco y España.
+     Se bloquea su variación interanual al cruzar el cambio. Verificación: 25 pruebas, build y revisión de las
+     diez fichas en Chrome a 1366 y 390 píxeles, sin desbordamiento horizontal.
   4. Fase 2: menores por nacionalidad y tipología (03003), ajuste por edad y sexo (D5), victimizaciones.
   5. Vigilante de fuentes. `public/og.png`.

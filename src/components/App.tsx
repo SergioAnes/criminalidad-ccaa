@@ -11,6 +11,7 @@ type Valor = { cod: string; etiqueta: string; nivel: number };
 type Indicador = {
   id: string; nombre: string; tema: string; universo: string; unidad: string; tabla: string; tablas_rupturas: string[];
   fuente: string; url: string; estado: string; fecha_fuente?: string; fecha_captura: string; nota_fuente?: string;
+  url_2?: string; ficha: { mide: string; limite: string; definicion: string; url: string };
   calculo_propio?: boolean; formula?: string; lugar?: string; sin_ranking?: boolean;
   dimension: { nombre: string; valores: Valor[]; defecto: string };
   tasa: string | null; pct?: string; avisos: string[]; periodos: [number, number];
@@ -58,6 +59,71 @@ function Plegable({ resumen, children }: { resumen: string; children: React.Reac
   return (<details className="plegable"><summary>{resumen}</summary><div className="plegable-cuerpo">{children}</div></details>);
 }
 
+function FuenteDato({ ind }: { ind: Indicador }) {
+  const tablas = ind.tabla.split(" − ");
+  return <p className="fuente"><a href={ind.url}>{ind.universo} · tabla {tablas[0]}</a>
+    {ind.url_2 && <> y <a href={ind.url_2}>tabla {tablas[1]}</a></>} · {ind.estado} ·
+    {" "}descarga del {ind.fecha_captura.split("-").reverse().join("/")}</p>;
+}
+
+function FichaIndicador({ ind }: { ind: Indicador }) {
+  return <section className="panel ficha-indicador">
+    <h2>¿Qué mide este indicador?</h2>
+    <dl><dt>Qué mide</dt><dd>{ind.ficha.mide}</dd>
+      <dt>Qué no mide</dt><dd>{ind.ficha.limite}</dd>
+      <dt>Definición oficial resumida</dt><dd>{ind.ficha.definicion} <a href={ind.ficha.url}>Consultar metodología de {ind.universo} (PDF)</a></dd>
+      {ind.formula && <><dt>Cálculo propio</dt><dd>{ind.formula}</dd></>}
+    </dl>
+    <FuenteDato ind={ind} />
+  </section>;
+}
+
+type Resumen = Record<string, Record<string, Record<string, number | null>>>;
+
+function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: string; anio: number; nombre: string }) {
+  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [fallo, setFallo] = useState(false);
+  const [intento, setIntento] = useState(0);
+  useEffect(() => {
+    let vigente = true;
+    fetch("/datos/resumen.json").then((r) => {
+      if (!r.ok) throw Error();
+      return r.json();
+    }).then((datos: Resumen) => { if (vigente) setResumen(datos); })
+      .catch(() => { if (vigente) setFallo(true); });
+    return () => { vigente = false; };
+  }, [intento]);
+  if (fallo) return <p role="alert">No se pudo cargar el resumen. <button className="boton" onClick={() => {
+    setFallo(false); setIntento(intento + 1);
+  }}>Reintentar</button></p>;
+  if (!resumen) return <p role="status">Cargando los indicadores de {nombre}…</p>;
+  const temas = [...new Set(indice.indicadores.map((i) => i.tema))];
+  return <div className="resumen-anual">{temas.map((tema) => (
+    <section key={tema} className="grupo-anual"><h2>{tema}</h2>
+      <div className="filas-indicadores">{indice.indicadores.filter((i) => i.tema === tema).map((i) => {
+        const dim = i.dimension.defecto;
+        const valor = resumen[i.id]?.[ter]?.[anio];
+        const rupturas = indice.rupturas.filter((r) => (r.desde === null || r.desde === anio) && afecta(r, i.tablas_rupturas, i.universo, ter, dim));
+        const advertencias = rupturas.filter((r) => r.comparable_con_anteriores === false || r.comparable_entre_territorios === false);
+        const q = new URLSearchParams({ dato: i.id, dim, anio: String(anio), medida: "valor", ccaa: ter });
+        return <article className="tarjeta resumen-indicador" key={i.id}>
+          <h3>{valor == null ? i.nombre : <a href={`#datos?${q}`}>{i.nombre}</a>}</h3>
+          <div className="cifra">{valor == null ? <strong>Sin dato para {anio}</strong> : <><strong className="t-valor">{formato(valor, "valor")}</strong> <span>{i.unidad}</span></>}</div>
+          <div className="t-dim">{nombre} · {anio} · {tema}</div>
+          <FuenteDato ind={i} />
+          {advertencias.map((r) => <p className="t-aviso" key={r.id}>{r.desde === null ? "Cobertura territorial distinta" : `Ruptura en ${anio}. No comparable con el año anterior`}. {r.texto_fuente}</p>)}
+          {valor != null && valor < 20 && <p className="t-aviso">Recuento pequeño.</p>}
+          <Plegable resumen="Qué mide y avisos"><p>{i.ficha.mide} {i.ficha.limite}</p>
+            <ul>{i.avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
+              {rupturas.filter((r) => !advertencias.includes(r)).map((r) => <li key={r.id}>{r.texto_fuente}</li>)}</ul>
+            <a href={i.ficha.url}>Metodología oficial (PDF)</a>
+          </Plegable>
+        </article>;
+      })}</div>
+    </section>
+  ))}</div>;
+}
+
 export function App() {
   const [indice, setIndice] = useState<Indice | null>(null);
   const [series, setSeries] = useState<Record<string, Series>>({});
@@ -84,7 +150,11 @@ export function App() {
   const medidas: Medida[] = ind ? (["valor", ...(ind.tasa ? ["tasa"] : []), ...(ind.pct ? ["pct"] : [])] as Medida[]) : ["valor"];
   const medida: Medida = medidas.includes(e.medida) ? e.medida : medidas.includes("tasa") ? "tasa" : medidas.includes("pct") ? "pct" : "valor";
   const dim = ind?.dimension.valores.some((v) => v.cod === e.dim) ? e.dim : ind?.dimension.defecto ?? "T";
-  const anio = ind ? Math.min(Math.max(e.anio, ind.periodos[0]), ind.periodos[1]) : e.anio;
+  const ficha = e.vista === "comunidad";
+  const periodos = indice?.indicadores.flatMap((i) => i.periodos) ?? [];
+  const primerAnio = ficha ? Math.min(...periodos) : ind?.periodos[0];
+  const ultimoAnio = ficha ? Math.max(...periodos) : ind?.periodos[1];
+  const anio = ind ? Math.min(Math.max(e.anio, primerAnio!), ultimoAnio!) : e.anio;
 
   useEffect(() => {
     if (!ind) return;
@@ -106,7 +176,6 @@ export function App() {
   const anios: number[] = []; for (let a = ind.periodos[0]; a <= ind.periodos[1]; a++) anios.push(a);
   const temas = [...new Set(indice.indicadores.map((i) => i.tema))];
   const medidaTxt = { valor: ind.unidad, tasa: ind.tasa ?? "", pct: ind.pct ?? "" }[medida];
-  const ficha = e.vista === "comunidad";
   const enlace = (vista: string) => `#${vista}?${new URLSearchParams({ dato: ind.id, dim, anio: String(anio), medida, ccaa: e.ter })}`;
   const onTer = (ter: string) => set({ ter });
   const tarjetas = <Tarjetas {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer, onTer }} />;
@@ -128,8 +197,20 @@ export function App() {
         <main>
           <div className="intro">
             <h1>{ficha ? terNombre(e.ter) : TITULARES[ind.tema] ?? ind.nombre}</h1>
-            {ficha && <p>Ficha territorial · {ind.nombre} · {anio}</p>}
+            {ficha && <p>Recuentos anuales del territorio elegido. Algunas tablas describen las mismas actuaciones desde distintos desgloses.</p>}
           </div>
+          {ficha && <>
+            <div className="controles">
+              <label>Territorio<select value={e.ter} onChange={(x) => onTer(x.target.value)}>
+                {indice.territorios.filter((t) => t.mapa).map((t) => <option key={t.cod} value={t.cod}>{t.nombre}</option>)}
+              </select></label>
+              <label>Año del resumen<select value={anio} onChange={(x) => set({ anio: Number(x.target.value) })}>
+                {Array.from({ length: ultimoAnio! - primerAnio! + 1 }, (_, n) => ultimoAnio! - n).map((a) => <option key={a}>{a}</option>)}
+              </select></label>
+            </div>
+            <ResumenComunidad indice={indice} ter={e.ter} anio={anio} nombre={terNombre(e.ter)} />
+            <h2>Detalle y evolución de un indicador</h2>
+          </>}
           <div className="selector">
             <div className="segmentos temas" role="group" aria-label="Tema">
               {temas.map((tema) => <button key={tema} aria-pressed={ind.tema === tema}
@@ -146,11 +227,11 @@ export function App() {
                 {ind.dimension.valores.map((v) => <option key={v.cod} value={v.cod}>{"  ".repeat(v.nivel)}{v.etiqueta}</option>)}
               </select>
             </label>
-            <label>Año
+            {!ficha && <label>Año
               <select value={anio} onChange={(x) => set({ anio: Number(x.target.value) })}>
                 {[...anios].reverse().map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
-            </label>
+            </label>}
             <div className="segmentos" role="group" aria-label="Medida">
               {medidas.map((m) => (<button key={m} aria-pressed={medida === m} onClick={() => set({ medida: m })}>
                 {m === "valor" ? "Número" : m === "tasa" ? "Por 1.000 hab." : "% del total"}</button>))}
@@ -160,7 +241,7 @@ export function App() {
           <p className="universo"><strong>{ind.universo === "INE" ? "Condenas (INE)" : "Registro policial (Interior)"}</strong> · {medidaTxt}. {ind.lugar}
             {ind.calculo_propio && <span className="etiqueta-propia"> Cálculo propio: {ind.formula}</span>}</p>
 
-          {!s ? <p className="cargando">Cargando…</p> : (<>
+          {anio < ind.periodos[0] || anio > ind.periodos[1] ? <p>Sin dato para {anio}. Serie disponible de {ind.periodos[0]} a {ind.periodos[1]}.</p> : !s ? <p className="cargando">Cargando…</p> : (<>
             {ficha ? <>{tarjetas}{evolucion}</> : <>
               <div className="rejilla">
                 <Mapa {...{ ind, anio, val, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta }} />
@@ -178,15 +259,14 @@ export function App() {
             </>}
           </>)}
 
+          <FichaIndicador ind={ind} />
           <section className="avisos">
             <Plegable resumen={`Avisos de este dato (${ind.avisos.length + notasTer(e.ter).length})`}>
               <ul>{ind.avisos.map((a, i) => <li key={i}>{a}</li>)}
                 {notasTer(e.ter).map((r) => <li key={r.id}><strong>{terNombre(e.ter)}:</strong> {r.texto_fuente}</li>)}</ul>
             </Plegable>
             {ind.nota_fuente && <Plegable resumen="Nota literal de la fuente"><p className="literal">{ind.nota_fuente}</p></Plegable>}
-            <p className="fuente">Fuente: {ind.fuente}, tabla <a href={ind.url} target="_blank" rel="noreferrer">{ind.tabla}</a>.
-              Estado: {ind.estado}. {ind.fecha_fuente && `Fichero de la fuente: ${ind.fecha_fuente.replace(/(\d{4})(\d\d)(\d\d)/, "$3/$2/$1")}. `}
-              Descargado: {ind.fecha_captura.split("-").reverse().join("/")}.</p>
+            {ind.fecha_fuente && <p className="fuente">Fecha del fichero de la fuente: {fechaPx(ind.fecha_fuente)}.</p>}
           </section>
         </main>
       )}
@@ -216,6 +296,7 @@ function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter,
         <div className="cifra"><strong className="t-valor">{formato(val(t, anio), medida)}</strong>
           <span>{unidadBreve(ind, medida)}</span></div>
         <div className="t-dim">{dimEtiqueta} · {anio}</div>
+        <FuenteDato ind={ind} />
         <div className="t-var">{anio > ind.periodos[0] ? (v.valor != null ? <>Respecto a {anio - 1}: <strong>{medida === "pct" ? `${(val(t, anio)! - val(t, anio - 1)! >= 0 ? "+" : "−")}${Math.abs(val(t, anio)! - val(t, anio - 1)!).toLocaleString("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} puntos` : formatoVar(v.valor)}</strong></> : <span className="no-comp">{v.motivo}</span>) : null}</div>
         {[...v.avisos].map((r) => <div className="t-aviso" key={r.id}>⚠ {r.desde}: {r.texto_fuente.slice(0, 160)}{r.texto_fuente.length > 160 ? "…" : ""}</div>)}
         {notasTer(t).map((r) => <div className="t-aviso" key={r.id}>⚠ No comparable con otras comunidades: {r.texto_fuente}</div>)}
@@ -356,7 +437,7 @@ function Metodo({ indice }: { indice: Indice }) {
         <li><strong>INE:</strong> población residente a 1 de julio del año, de 18 y más años (adultos) o de 14 a 17 (menores). Comprobado: reproduce las 25 tasas publicadas para 2025.</li>
         <li>Con recuentos de menos de 5 no se da tasa; de menos de 20, se avisa (criterio propio).</li></ul></Plegable>
     <Plegable resumen={`Cambios en las series (${indice.rupturas.length})`}>
-      <ul>{indice.rupturas.map((r) => <li key={r.id}><strong>{r.desde ?? "Todos los años"} · {r.comparable_con_anteriores === false ? "no comparable con años anteriores" : r.comparable_con_anteriores === true ? "comparable en el tiempo; no entre territorios" : "comparar con cautela"}:</strong> {r.texto_fuente} {r.enlace && <a href={r.enlace} target="_blank" rel="noreferrer">BOE</a>}</li>)}</ul></Plegable>
+      <ul>{indice.rupturas.map((r) => <li key={r.id}><strong>{r.desde ?? "Todos los años"} · {r.comparable_con_anteriores === false ? "no comparable con años anteriores" : r.comparable_con_anteriores === true ? "comparable en el tiempo; no entre territorios" : "comparar con cautela"}:</strong> {r.texto_fuente} {r.enlace && <a href={r.enlace} target="_blank" rel="noreferrer">Fuente oficial</a>}</li>)}</ul></Plegable>
     <Plegable resumen="Fuentes">
       <ul><li><a href="https://estadisticasdecriminalidad.ses.mir.es/" target="_blank" rel="noreferrer">Portal Estadístico de Criminalidad, Ministerio del Interior</a> (datos consolidados) y <a href="https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances.html" target="_blank" rel="noreferrer">Balance trimestral</a> (provisional, en su pestaña aparte).</li>
         <li><a href="https://www.ine.es/dyngs/Prensa/EPCAEPCM2025.htm" target="_blank" rel="noreferrer">INE, Estadística de la Población Condenada 2025</a> y Estadística Continua de Población.</li></ul></Plegable>
