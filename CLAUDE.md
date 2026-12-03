@@ -51,7 +51,7 @@ indicador, cargado a demanda) → `npm run build`.
   `comparable_con_anteriores: false` (en tipologías, la ruptura afecta al grupo, sus hijos y al total); tabla + CSV.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - Pendiente:
-  1. Tests vitest de `reglas.ts` y de cifras publicadas (25 tasas INE, 40,4/10,0 Interior).
+  1. Hecho: tests (`npx.cmd vitest run`, 17): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Balance trimestral (PDF, provisional) en bloque aparte (D1).
   3. Fichas de indicador más completas (definición, qué no mide) y «Tu comunidad» con ficha propia.
   4. Fase 2: menores por nacionalidad y tipología (03003), ajuste por edad y sexo (D5), victimizaciones.

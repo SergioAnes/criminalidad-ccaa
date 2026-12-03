@@ -111,6 +111,11 @@ def main() -> None:
         m, s = interior(clave, id_, nombre, "Detenciones e investigados", AVISOS_COMUNES["interior_detenciones"] + extra,
                         extra={"pct": "% del total de detenciones e investigados del mismo territorio, año y tipología"})
         m["tablas_rupturas"] = ["03001", "03005"]
+        if not m.get("url"):  # dato calculado: enlace a las tablas oficiales de las que sale
+            m["url"] = ds["detenciones"]["url"]
+            m["url_2"] = ds["detenciones_extranjeros"]["url"]
+            m["fecha_captura"] = ds["detenciones"]["fecha_captura"]
+            m["fecha_fuente"] = ds["detenciones"]["fecha_fichero_fuente"]
         for cod, ters in s.items():
             for ter, anios in ters.items():
                 for a, val in anios.items():

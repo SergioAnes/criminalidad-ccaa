@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import rupturas from "../src/data/rupturas.json";
+import { calidad, formatoVar, rupturasEntre, variacion, type Ruptura } from "../src/lib/reglas";
+
+const R = rupturas as Ruptura[];
+const DET = ["03001"];
+
+describe("rupturas de serie", () => {
+  it("País Vasco 2024→2025 en detenciones no es comparable (Ertzaintza)", () => {
+    const rs = rupturasEntre(R, DET, "Interior", "16", "T", 2024, 2025);
+    expect(rs.map((r) => r.id)).toContain("ertzaintza-investigados-2025");
+    expect(variacion(7565, 38776, rs).valor).toBeNull();
+  });
+  it("España 2024→2025 en detenciones tampoco (incluye al País Vasco)", () => {
+    expect(variacion(576265, 619249, rupturasEntre(R, DET, "Interior", "00", "T", 2024, 2025)).valor).toBeNull();
+  });
+  it("Madrid 2024→2025 sí es comparable", () => {
+    const v = variacion(98301, 100990, rupturasEntre(R, DET, "Interior", "13", "T", 2024, 2025));
+    expect(v.valor).toBeCloseTo(2.735, 2);
+  });
+  it("Cataluña 2019→2020 (Mossos) no es comparable; Andalucía sí, con aviso de pandemia", () => {
+    expect(variacion(1, 2, rupturasEntre(R, ["03007"], "Interior", "09", "TOTAL", 2019, 2020)).valor).toBeNull();
+    const a = variacion(1, 2, rupturasEntre(R, ["03007"], "Interior", "01", "TOTAL", 2019, 2020));
+    expect(a.valor).not.toBeNull();
+    expect(a.avisos.map((r) => r.id)).toContain("pandemia-2020");
+  });
+  it("estafas informáticas 2014→2015: afecta a 5.5.1, a su grupo y al total, no a hurtos", () => {
+    const hechos = ["01001"];
+    expect(rupturasEntre(R, hechos, "Interior", "09", "5.5.1", 2014, 2015).some((r) => r.id === "ciber-estafas-2015")).toBe(true);
+    expect(rupturasEntre(R, hechos, "Interior", "09", "T", 2014, 2015).some((r) => r.id === "ciber-estafas-2015")).toBe(true);
+    expect(rupturasEntre(R, hechos, "Interior", "09", "5.1", 2014, 2015).some((r) => r.id === "ciber-estafas-2015")).toBe(false);
+  });
+  it("las rupturas de Interior no afectan al INE", () => {
+    expect(rupturasEntre(R, ["25704"], "INE", "16", "Total", 2024, 2025).some((r) => r.fuente === "Interior")).toBe(false);
+  });
+  it("cada ruptura tiene texto literal de la fuente", () => {
+    for (const r of R) expect(r.texto_fuente.length).toBeGreaterThan(20);
+  });
+});
+
+describe("cálculos", () => {
+  it("base cero o sin dato: no calculable (no 0 ni infinito)", () => {
+    expect(variacion(0, 5, []).valor).toBeNull();
+    expect(variacion(null, 5, []).valor).toBeNull();
+    expect(variacion(5, 0, []).valor).toBe(-100); // un cero publicado es un dato
+  });
+  it("formato de variación sin «−0,0 %»", () => {
+    expect(formatoVar(-0.04)).toBe("0,0 %");
+    expect(formatoVar(2.735)).toBe("+2,7 %");
+    expect(formatoVar(-8.1)).toBe("−8,1 %");
+  });
+  it("recuentos pequeños", () => {
+    expect(calidad(4)).toBe("oculta");
+    expect(calidad(19)).toBe("aviso");
+    expect(calidad(20)).toBe("ok");
+  });
+});
