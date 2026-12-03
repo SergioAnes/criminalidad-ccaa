@@ -39,3 +39,20 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
 ## Comandos
 
 - `python scripts/descargar.py`, `python scripts/extraer_*.py`. En PowerShell, `npm.cmd` / `npx.cmd`.
+
+## Estado (3/12/2026) y siguiente paso
+
+Rama `fase1-datos` (no unida a `main`). Flujo de datos: `descargar.py` → `extraer_interior.py` / `extraer_ine.py`
+(→ `src/data/observaciones/`, con comprobaciones) → `preparar_web.py` (→ `public/datos/indice.json` + un JSON por
+indicador, cargado a demanda) → `npm run build`.
+- Web (`src/components/App.tsx`, React cliente; reglas puras en `src/lib/reglas.ts`): vistas Datos / Tu comunidad /
+  Cómo leer los datos, estado en `#hash`. Mapa solo con tasa o %; Ceuta y Melilla fuera de los tramos; ranking sin
+  puestos en «por país»; evolución con rupturas (rojo = no comparable); variación no calculada si cruza una ruptura
+  `comparable_con_anteriores: false` (en tipologías, la ruptura afecta al grupo, sus hijos y al total); tabla + CSV.
+- Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
+- Pendiente:
+  1. Tests vitest de `reglas.ts` y de cifras publicadas (25 tasas INE, 40,4/10,0 Interior).
+  2. Balance trimestral (PDF, provisional) en bloque aparte (D1).
+  3. Fichas de indicador más completas (definición, qué no mide) y «Tu comunidad» con ficha propia.
+  4. Fase 2: menores por nacionalidad y tipología (03003), ajuste por edad y sexo (D5), victimizaciones.
+  5. Vigilante de fuentes. `public/og.png`.
