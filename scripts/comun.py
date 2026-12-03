@@ -102,7 +102,8 @@ def leer_px(ruta: Path) -> dict:
     celdas = {}
     for combo, t in zip(itertools.product(*[v for _, v in dims]), tokens):
         celdas[combo] = t
-    nota = " ".join(" ".join(v) if isinstance(v, list) else v for kk, v in k.items() if kk.startswith("NOTE"))
+    # Una nota PX es un solo texto partido en líneas de ancho fijo (a veces a mitad de palabra): se une sin separador.
+    nota = " ".join("".join(v) if isinstance(v, list) else v for kk, v in k.items() if kk.startswith("NOTE"))
     return {"titulo": " ".join(k.get("TITLE", [])), "creacion": "".join(k.get("CREATION-DATE", [])),
             "dims": dims, "celdas": celdas, "nota": " ".join(nota.split())}
 

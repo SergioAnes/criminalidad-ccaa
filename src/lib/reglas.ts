@@ -67,3 +67,10 @@ export function calidad(n: number | null | undefined): "ok" | "aviso" | "oculta"
   if (n < 20) return "aviso";
   return "ok";
 }
+
+/** Balance trimestral (D1): se muestra la variación que publica la fuente (redondeada por ella a 1 decimal),
+ *  salvo que no sea comparable (ruptura) o no sea calculable (base cero: la fuente publica 100,0 % o 0,0 %). */
+export function variacionBalance(anterior: number, actual: number, varFuente: number, rupturas: Ruptura[]) {
+  const v = variacion(anterior, actual, rupturas);
+  return v.valor == null ? v : { ...v, valor: varFuente };
+}

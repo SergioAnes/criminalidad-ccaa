@@ -99,4 +99,9 @@ tr.espana td { font-weight: 700; background: var(--surface-2); }
 @media (max-width: 560px) {
   .ranking li { grid-template-columns: 112px 1fr 68px; font-size: .8rem; }
   .t-valor { font-size: 1.7rem; }
+  .panel { padding: 10px; }
+  table { font-size: .8rem; }
+  th, td { padding: 5px 4px; }
 }
+.aviso-provisional { background: var(--note-bg); color: var(--fg); border-left: 4px solid var(--note); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+tr.sel td { font-weight: 600; }

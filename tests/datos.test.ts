@@ -33,6 +33,30 @@ describe("cifras oficiales publicadas (no deben cambiar sin revisión)", () => {
   });
 });
 
+describe("Balance trimestral (provisional, D1)", () => {
+  const obs = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "data", "observaciones", "balance.json"), "utf-8"));
+  const total = (b: { filas: [string, string, number, number, number][] }, ter: string, cat = "T") => b.filas.find((f) => f[0] === ter && f[1] === cat)!;
+  it("el PC-Axis del 4.º trimestre de 2025 reproduce el PDF: 2.474.156; Andalucía 416.669; Cataluña 495.742; Madrid 392.168", () => {
+    const v = obs.verificacion_2025 ?? obs.ultimo;
+    expect(v.trimestre).toBe("20254");
+    expect(total(v, "00")[3]).toBe(2474156);
+    expect(total(v, "00", "conv")[3]).toBe(1984908);
+    expect(total(v, "00", "ciber")[3]).toBe(489248);
+    expect(["01", "09", "13"].map((t) => total(v, t)[3])).toEqual([416669, 495742, 392168]);
+    expect(total(v, "00")[2]).toBe(2454206); // 2024: igual que el Portal consolidado
+  });
+  it("es un bloque aparte: no está entre los indicadores anuales y se marca provisional", () => {
+    const b = leer("balance.json");
+    expect(b.estado).toBe("provisional");
+    expect(indice.balance.trimestre).toBe(b.trimestre);
+    expect(indice.indicadores.some((i: { id: string }) => i.id.startsWith("balance"))).toBe(false);
+  });
+  it("con base cero la fuente publica 100,0 %: se registra para no reproducirlo", () => {
+    const b = leer("balance.json");
+    for (const [ter, cat] of b.base_cero) expect(total(b, ter, cat)[2]).toBe(0);
+  });
+});
+
 describe("coherencia", () => {
   it("cada indicador tiene fuente con enlace, unidad, estado y avisos", () => {
     for (const i of indice.indicadores) {

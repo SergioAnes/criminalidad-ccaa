@@ -71,7 +71,7 @@ Sobre la tabla:
 - 13 categorías propias;
 - nacional, CCAA, provincias, islas y 429 municipios de más de 20.000 habitantes.
 
-Ya está publicado el del 1.er trimestre de 2026. [Pendiente]: el propio Balance dice que hay «formato abierto» en el Portal, pero no se ha podido confirmar porque la portada del Portal da 403.
+Ya está publicado el del 1.er trimestre de 2026. ~~[Pendiente]~~ **[Comprobado, 3/12/2026]:** el formato abierto existe. La [página de Balances](https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances.html) enlaza cada trimestre (`/DatosBalanceAnt/AAAAT/`, 2016-1 a 2026-2) a un índice `sec/dynPx/inebase/index.htm?type=pcaxis&path=/DatosBalanceAnt/AAAAT/&file=pcaxis` con tres PC-Axis (CCAA, provincias, municipios > 20.000 e islas). El último trimestre está en `/DatosBalanceAct/` (2.º trimestre de 2026: `09004.px`, 17/09/2026); los anteriores, en `/DatosBalanceAnt/l0/` con otro nombre (4.º de 2025: `1509010.px`). El PX del 4.º trimestre de 2025 **reproduce el PDF exactamente** (2.474.156; convencional 1.984.908; ciber 489.248; Andalucía 416.669; Cataluña 495.742; Madrid 392.168) y cuadran territorios, grupos y subtotales. **Nota sobre los datos:** con base cero la fuente publica «100,0 %» (0 → 3) o «0,0 %» (0 → 0); la web lo muestra como «no calculable».
 
 ### 2.2 INE — Población condenada (API `servicios.ine.es/wstempus`)
 
