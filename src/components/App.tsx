@@ -634,38 +634,69 @@ function RankingCambio({ ind, anio, desde, medida, terNombre, cambio, inc, sel, 
     </section>);
 }
 
-function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tramo }: Omit<P, "anio" | "n"> & { anios: number[]; ter: string; ruptAll: Ruptura[]; dim: string; tramo?: [number, number] | null }) {
-  const W = 640, H = 240, m = { l: 56, r: 16, t: 16, b: 28 };
-  const lineas = [ESPANA, ...(ter !== ESPANA ? [ter] : [])];
-  // Con número, España y una comunidad no caben en la misma escala: se dibuja solo el territorio elegido.
-  const dibujar = medida === "valor" && ter !== ESPANA ? [ter] : lineas;
-  const vs = dibujar.flatMap((t) => anios.map((a) => val(t, a))).filter((v): v is number => v != null);
+// Líneas de cambio de serie: rojo oscuro si no es comparable, ámbar si es «comparar con cautela» (distintos del naranja de
+// la comunidad y del azul de España).
+const RUPT_NC = "#b42318", RUPT_CAUTELA = "#b7791f";
+const COLOR_TER = (t: string) => t === ESPANA ? "var(--s1)" : "var(--s2)";
+
+/** Un gráfico de líneas de la evolución, con su propia escala, las rupturas de esos territorios y el periodo elegido. */
+function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, titulo }: { ters: string[]; ind: Indicador; anios: number[];
+  val: (t: string, a: number) => number | null; medida: Medida; terNombre: (c: string) => string; rs: Ruptura[]; tramo?: [number, number] | null; titulo?: string }) {
+  const W = 640, H = titulo ? 200 : 240, m = { l: 56, r: 16, t: 24, b: 28 };
+  const vs = ters.flatMap((t) => anios.map((a) => val(t, a))).filter((v): v is number => v != null);
   const { tope: max, marcas } = ejeRedondo(Math.max(...vs, 0));
   const x = (a: number) => m.l + ((a - anios[0]) / Math.max(1, anios.length - 1)) * (W - m.l - m.r);
   const y = (v: number) => H - m.b - (v / max) * (H - m.t - m.b);
-  const rs = [...new Map(dibujar.flatMap((t) => rupturasEntre(ruptAll, ind.tablas_rupturas, ind.universo, t, dim, anios[0] - 1, anios[anios.length - 1])).map((r) => [r.id, r])).values()];
-  const colores = ["var(--s1)", "var(--s2)"];
+  // Una línea por posición (entre dos años): roja si alguna ruptura de esa posición no es comparable.
+  const pos = new Map<number, { nc: boolean; rs: Ruptura[]; etiqueta: boolean }>();
+  for (const r of rs) {
+    if (r.desde == null) continue;
+    for (const a of [r.desde, ...(r.hasta != null && r.hasta + 1 <= anios[anios.length - 1] ? [r.hasta + 1] : [])]) {
+      const p = pos.get(a) ?? { nc: false, rs: [], etiqueta: false };
+      p.nc ||= r.comparable_con_anteriores === false; p.rs.push(r); p.etiqueta ||= a === r.desde; pos.set(a, p);
+    }
+  }
+  return <>
+    {titulo && <h4 className="titulo-serie"><i style={{ background: COLOR_TER(ters[0]) }} />{titulo}</h4>}
+    <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label={`Evolución de ${ind.nombre}${titulo ? `, ${titulo}` : ""}`}>
+      {tramo && (tramo[0] === tramo[1]
+        ? <line x1={x(tramo[1])} x2={x(tramo[1])} y1={m.t} y2={H - m.b} stroke="var(--muted)" strokeOpacity={0.5}><title>Año elegido: {tramo[1]}</title></line>
+        : <rect x={x(tramo[0])} width={x(tramo[1]) - x(tramo[0])} y={m.t} height={H - m.t - m.b} fill="var(--accent-soft)" opacity={0.7}><title>Periodo comparado: {tramo[0]}–{tramo[1]}</title></rect>)}
+      {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, medida)}</text></g>)}
+      {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
+      {[...pos].map(([a, p]) => <g key={a}>
+        <line x1={x(a - 0.5)} x2={x(a - 0.5)} y1={m.t - 4} y2={H - m.b} stroke={p.nc ? RUPT_NC : RUPT_CAUTELA} strokeWidth={1.6} strokeDasharray="5 3" />
+        {p.etiqueta && <text x={x(a - 0.5)} y={m.t - 8} textAnchor="middle" className="eje" style={{ fill: p.nc ? RUPT_NC : RUPT_CAUTELA, fontWeight: 600 }}>{a}</text>}
+        <title>{p.rs.map((r) => `${periodoRuptura(r)}${r.comparable_con_anteriores === false ? " (no comparable)" : " (con cautela)"}: ${r.texto_fuente}`).join("\n")}</title></g>)}
+      {ters.map((t) => {
+        const pts = anios.map((a) => [a, val(t, a)] as const).filter(([, v]) => v != null) as [number, number][];
+        return <g key={t}><polyline fill="none" stroke={COLOR_TER(t)} strokeWidth={2.2} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
+          {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={2.6} fill={COLOR_TER(t)}><title>{terNombre(t)} {a}: {formato(v, medida)}</title></circle>)}</g>;
+      })}
+    </svg>
+  </>;
+}
+
+function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tramo }: Omit<P, "anio" | "n"> & { anios: number[]; ter: string; ruptAll: Ruptura[]; dim: string; tramo?: [number, number] | null }) {
+  const rupt = (ts: string[]) => [...new Map(ts.flatMap((t) => rupturasEntre(ruptAll, ind.tablas_rupturas, ind.universo, t, dim, anios[0] - 1, anios[anios.length - 1])).map((r) => [r.id, r])).values()];
+  // Con número, España y una comunidad no caben en la misma escala: cada uno en su gráfico (nunca dos ejes en uno).
+  const separados = medida === "valor" && ter !== ESPANA;
+  const grupos = separados ? [[ter], [ESPANA]] : [[ESPANA, ...(ter !== ESPANA ? [ter] : [])]];
+  const hayDatos = (ts: string[]) => ts.some((t) => anios.some((a) => val(t, a) != null));
+  const visibles = grupos.filter(hayDatos);
+  const rs = rupt(visibles.flat());
+  const hayNC = rs.some((r) => r.comparable_con_anteriores === false), hayCautela = rs.some((r) => r.comparable_con_anteriores !== false);
   return (
     <section className="panel"><h3>Evolución {anios[0]}–{anios[anios.length - 1]}</h3>
       <p className="sub">{ind.nombre} · {medida === "pct" ? ind.pct : unidadBreve(ind, medida)}</p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label={`Evolución de ${ind.nombre}`}>
-        {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, medida)}</text></g>)}
-        {tramo && (tramo[0] === tramo[1]
-          ? <line x1={x(tramo[1])} x2={x(tramo[1])} y1={m.t} y2={H - m.b} stroke="var(--muted)" strokeOpacity={0.5}><title>Año elegido: {tramo[1]}</title></line>
-          : <rect x={x(tramo[0])} width={x(tramo[1]) - x(tramo[0])} y={m.t} height={H - m.t - m.b} fill="var(--accent-soft)" opacity={0.7}><title>Periodo comparado: {tramo[0]}–{tramo[1]}</title></rect>)}
-        {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
-        {/* Las no comparables (rojo) al final: si coinciden con un aviso del mismo año, quedan encima. */}
-        {[...rs].sort((p, q) => Number(p.comparable_con_anteriores === false) - Number(q.comparable_con_anteriores === false)).flatMap((r) => r.desde == null ? [] : [r.desde, ...(r.hasta != null && r.hasta + 1 <= anios[anios.length - 1] ? [r.hasta + 1] : [])].map((a) => (<g key={r.id + a}><line x1={x(a - 0.5)} x2={x(a - 0.5)} y1={m.t} y2={H - m.b} stroke={r.comparable_con_anteriores === false ? "var(--s2)" : "var(--grey-line)"} strokeDasharray="4 3" /><title>{periodoRuptura(r)}: {r.texto_fuente}</title></g>)))}
-        {dibujar.map((t, i) => {
-          const pts = anios.map((a) => [a, val(t, a)] as const).filter(([, v]) => v != null) as [number, number][];
-          return <g key={t}><polyline fill="none" stroke={colores[dibujar.length === 1 && t !== ESPANA ? 1 : i]} strokeWidth={2.2} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
-            {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={2.6} fill={colores[dibujar.length === 1 && t !== ESPANA ? 1 : i]}><title>{terNombre(t)} {a}: {formato(v, medida)}</title></circle>)}</g>;
-        })}
-      </svg>
-      <div className="leyenda">{dibujar.map((t, i) => <span key={t}><i style={{ background: colores[dibujar.length === 1 && t !== ESPANA ? 1 : i] }} />{terNombre(t)}</span>)}
-        {rs.length > 0 && <span><i className="raya" />Cambio en la serie (rojo: no comparable)</span>}</div>
+      {separados && visibles.length > 1 && <p className="nota">Con números, {terNombre(ter)} y España van en gráficos separados, cada uno con su escala: en uno solo, la línea de la comunidad quedaría aplastada.
+        Para verlas juntas, elige una tasa o un porcentaje si el dato lo ofrece.</p>}
+      {visibles.map((g) => <GraficoSerie key={g.join()} {...{ ters: g, ind, anios, val, medida, terNombre, tramo, rs: rupt(g) }} titulo={separados ? terNombre(g[0]) : undefined} />)}
+      <div className="leyenda">{!separados && visibles.flat().map((t) => <span key={t}><i style={{ background: COLOR_TER(t) }} />{terNombre(t)}</span>)}
+        {hayNC && <span><i className="raya" style={{ borderColor: RUPT_NC }} />Cambio en la serie: no comparable</span>}
+        {hayCautela && <span><i className="raya" style={{ borderColor: RUPT_CAUTELA }} />Cambio en la serie: comparar con cautela</span>}</div>
       {rs.length > 0 && <Plegable resumen={`Cambios en la serie: ${[...rs.reduce((m, r) => m.set(periodoRuptura(r), (m.get(periodoRuptura(r)) ?? false) || r.comparable_con_anteriores === false), new Map<string, boolean>())]
-          .sort().map(([a, nc]) => a + (nc ? " (no comparable)" : "")).join(", ")}`}
+          .sort().map(([a, nc]) => a + (nc ? " (no comparable)" : " (con cautela)")).join(", ")}`}
         abierto={false}><ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{periodoRuptura(r)}{r.comparable_con_anteriores === false ? (r.hasta != null ? " · no comparable con los años de alrededor" : " · no comparable con años anteriores") : " · comparar con cautela"}{r.origen === "observado" ? " · salto en los datos que la fuente no marca" : ""}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul></Plegable>}
     </section>);
 }
@@ -903,7 +934,7 @@ function GraficoAjuste({ aj, cambios }: { aj: Ajuste; cambios: Ruptura[] }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label="Tasa bruta y ajustada por nacionalidad, España">
       {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, "tasa")}</text></g>)}
       {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
-      {cambios.filter((r) => r.desde! > anios[0] && r.desde! <= anios[anios.length - 1]).map((r) => <line key={r.id} x1={x(r.desde! - 0.5)} x2={x(r.desde! - 0.5)} y1={m.t} y2={H - m.b} stroke="var(--grey-line)" strokeDasharray="4 3"><title>{r.desde}: {r.texto_fuente}</title></line>)}
+      {cambios.filter((r) => r.desde! > anios[0] && r.desde! <= anios[anios.length - 1]).map((r) => <line key={r.id} x1={x(r.desde! - 0.5)} x2={x(r.desde! - 0.5)} y1={m.t} y2={H - m.b} stroke={r.comparable_con_anteriores === false ? RUPT_NC : RUPT_CAUTELA} strokeWidth={1.6} strokeDasharray="5 3"><title>{r.desde}: {r.texto_fuente}</title></line>)}
       {series.map((s) => {
         const pts = anios.map((a) => [a, aj.filas.find((f) => f[0] === a && f[1] === s.nac)?.[s.col] as number | undefined] as const).filter(([, v]) => v != null) as [number, number][];
         return <g key={s.nombre}><polyline fill="none" stroke={s.color} strokeWidth={s.guion ? 1.6 : 2.4} strokeDasharray={s.guion} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
@@ -912,7 +943,7 @@ function GraficoAjuste({ aj, cambios }: { aj: Ajuste; cambios: Ruptura[] }) {
       })}
     </svg>
     <div className="leyenda"><span><i style={{ background: "var(--s2)" }} />Extranjera</span><span><i style={{ background: "var(--s1)" }} />Española</span>
-      <span>Línea continua: ajustada · discontinua: bruta</span>{cambios.length > 0 && <span><i className="raya" />Cambio en la serie</span>}</div>
+      <span>Línea continua: ajustada · discontinua: bruta</span>{cambios.length > 0 && <span><i className="raya" style={{ borderColor: cambios.some((r) => r.comparable_con_anteriores === false) ? RUPT_NC : RUPT_CAUTELA }} />Cambio en la serie{cambios.every((r) => r.comparable_con_anteriores !== false) ? " (comparar con cautela)" : ""}</span>}</div>
   </>);
 }
 

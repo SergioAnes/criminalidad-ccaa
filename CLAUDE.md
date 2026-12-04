@@ -100,3 +100,7 @@ indicador, cargado a demanda) → `npm run build`.
      `umbralCambio` (valor redondo más cercano a la mediana del cambio absoluto). Año inicial por defecto: el primero
      comparable para España (`primerAnioComparable`). Tarjetas, «Cómo se lee» y tabla usan ese año; la evolución
      sombrea el periodo.
+  9. Gráficos (4/12/2026): cambios de serie en color con su año encima (rojo oscuro `#b42318` = no comparable; ámbar
+     `#b7791f` = con cautela; distintos del naranja de la comunidad y del azul de España). Con «Número», la comunidad y
+     España van en dos gráficos, cada uno con su escala (nunca dos ejes). Si un dato no tiene mapa, el panel lo dice,
+     explica el motivo y ofrece la alternativa (tasa, %, «Comparar años»).
