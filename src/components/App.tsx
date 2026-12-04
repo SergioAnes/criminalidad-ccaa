@@ -28,11 +28,11 @@ type Medida = "valor" | "tasa" | "pct";
 type Estado = { vista: string; ind: string; dim: string; anio: number; medida: Medida; ter: string };
 
 const AZULES = ["#dbe7fb", "#a9c6f3", "#6f9ee6", "#3a73cf", "#1b4aa0"];
-const VISTAS = { datos: "Datos", comunidad: "Tu comunidad", trimestre: "Último trimestre", metodo: "Cómo leer los datos" };
+const VISTAS = { datos: "Datos", comunidad: "Tu comunidad", trimestre: "Último trimestre (provisional)", metodo: "Cómo leer los datos" };
 const TITULARES: Record<string, string> = {
   "Delitos registrados": "¿Cómo evolucionan las infracciones registradas en tu comunidad?",
   "Detenciones e investigados": "¿Cómo evolucionan las detenciones e investigaciones en tu comunidad?",
-  "Condenas": "¿Cómo evolucionan las condenas en tu comunidad?",
+  "Condenas": "¿Cómo evolucionan las condenas dictadas por los juzgados de tu comunidad?",
 };
 
 function unidadBreve(ind: Indicador, medida: Medida) {
@@ -100,7 +100,9 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
   const temas = [...new Set(indice.indicadores.map((i) => i.tema))];
   return <div className="resumen-anual">{temas.map((tema) => (
     <section key={tema} className="grupo-anual"><h2>{tema}</h2>
-      <div className="filas-indicadores">{indice.indicadores.filter((i) => i.tema === tema).map((i) => {
+      {/* «Por país» (03007) tiene el mismo total que «de nacionalidad extranjera» (03005): en el resumen sería una
+          cifra repetida que parece distinta. Su desglose por país sigue en el detalle. */}
+      <div className="filas-indicadores">{indice.indicadores.filter((i) => i.tema === tema && i.id !== "det_pais").map((i) => {
         const dim = i.dimension.defecto;
         const valor = resumen[i.id]?.[ter]?.[anio];
         const rupturas = indice.rupturas.filter((r) => (r.desde === null || r.desde === anio) && afecta(r, i.tablas_rupturas, i.universo, ter, dim));
@@ -341,12 +343,15 @@ function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta }: Om
 
 function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel }: P & { sel: string; onSel: (t: string) => void }) {
   const filas = [...CCAA17, "18", "19"].map((t) => ({ t, v: val(t, anio) }));
-  if (!ind.sin_ranking) filas.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  // Con recuentos no se ordena por tamaño: el orden reflejaría sobre todo la población (mismo criterio que el mapa).
+  const alfabetico = ind.sin_ranking || medida === "valor";
+  if (!alfabetico) filas.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
   else filas.sort((a, b) => terNombre(a.t).localeCompare(terNombre(b.t), "es"));
   const max = Math.max(...filas.map((f) => f.v ?? 0), val(ESPANA, anio) ?? 0) || 1;
   const esp = val(ESPANA, anio);
   return (
-    <section className="panel"><h3>{ind.sin_ranking ? "Por comunidad (orden alfabético, sin puestos)" : "Comparación entre comunidades"} · {anio}</h3>
+    <section className="panel"><h3>{alfabetico ? "Por comunidad (orden alfabético, sin puestos)" : "Comparación entre comunidades"} · {anio}</h3>
+      {medida === "valor" && !ind.sin_ranking && <p className="nota">Recuentos: dependen sobre todo del tamaño de cada comunidad. Para comparar, elige «Por 1.000 hab.» o «% del total» si el dato lo ofrece.</p>}
       <ol className="ranking">
         {filas.map(({ t, v }) => (
           <li key={t} className={(sel === t ? "sel " : "") + (t === "18" || t === "19" ? "aparte" : "")}><button aria-pressed={sel === t} onClick={() => onSel(t)}>
@@ -398,8 +403,8 @@ function Tabla({ ind, anio, s, rup, terNombre, dimEtiqueta, medidas }: { ind: In
   };
   const filas = ters.map(fila);
   const csv = () => {
-    const cab = ["territorio", "periodo", ind.dimension.nombre, "valor", ...(medidas.includes("tasa") ? ["tasa_por_1000"] : []), ...(medidas.includes("pct") ? ["pct_del_total"] : []), "variacion_anual_pct", "nota_variacion", "unidad", "fuente", "tabla", "url", "estado"];
-    const lineas = filas.map(({ t, f, v }) => [terNombre(t), anio, dimEtiqueta, f[0] ?? "", ...(medidas.includes("tasa") ? [f[1] ?? ""] : []), ...(medidas.includes("pct") ? [f[2] ?? ""] : []), v.valor ?? "", v.motivo ?? "", ind.unidad, ind.fuente, ind.tabla, ind.url, ind.estado]);
+    const cab = ["territorio", "periodo", ind.dimension.nombre, "valor", ...(medidas.includes("tasa") ? ["tasa_por_1000"] : []), ...(medidas.includes("pct") ? ["pct_del_total"] : []), "variacion_anual_pct", "nota_variacion", "unidad", ...(medidas.includes("tasa") ? ["denominador_tasa"] : []), "fuente", "tabla", "url", "estado", "fecha_fichero_fuente", "fecha_captura"];
+    const lineas = filas.map(({ t, f, v }) => [terNombre(t), anio, dimEtiqueta, f[0] ?? "", ...(medidas.includes("tasa") ? [f[1] ?? ""] : []), ...(medidas.includes("pct") ? [f[2] ?? ""] : []), v.valor ?? "", v.motivo ?? "", ind.unidad, ...(medidas.includes("tasa") ? [ind.tasa ?? ""] : []), ind.fuente, ind.tabla, ind.url, ind.estado, ind.fecha_fuente ? fechaPx(ind.fecha_fuente) : "", ind.fecha_captura]);
     const texto = [cab, ...lineas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + texto], { type: "text/csv;charset=utf-8" }));
