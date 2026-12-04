@@ -81,7 +81,7 @@ def main() -> None:
                                                   encoding="utf-8")
         indicadores.append(meta)
 
-    def interior(clave, id_, nombre, tema, avisos, tasa=False, extra=None):
+    def interior(clave, id_, nombre, tema, avisos, tasa=False, extra=None, filtro=None):
         d = ds[clave]
         series = defaultdict(lambda: defaultdict(dict))
         i = {k: n for n, k in enumerate(d["dims"])}
@@ -89,6 +89,8 @@ def main() -> None:
         valores = []
         for f in d["filas"]:
             if "sexo" in i and f[i["sexo"]] != "Ambos sexos":
+                continue
+            if filtro and any(f[i[k]] != v for k, v in filtro.items()):
                 continue
             ter, cod, anio, v = f[i["territorio"]], f[i[dim]], f[i["periodo"]], f[-1]
             p = pob_enero.get((ter, anio)) if tasa else None
@@ -150,6 +152,27 @@ def main() -> None:
                         "Recuentos, sin tasas ni puestos: no hay un denominador compatible (incluye no residentes)."],
                     extra={"sin_ranking": True})
     guardar(m, s)
+
+    # Menores de 14 a 17 años (03003): total y por nacionalidad. Interior publica aquí la nacionalidad española
+    # (española + extranjera = total, comprobado en extraer_interior.py): no es un cálculo propio.
+    avisos_men = AVISOS_COMUNES["interior_detenciones"] + [
+        "Subconjunto de las detenciones e investigados de todas las edades (14 a 17 años): no se suma con ellas.",
+        "La nota de la tabla indica que no incluye datos de los Mossos d'Esquadra hasta 2019: ver los cambios de serie.",
+    ]
+    m, men = interior("detenciones_menores", "det_menores", "Detenciones e investigados de 14 a 17 años",
+                      "Detenciones e investigados", avisos_men, filtro={"nacionalidad": "Total"})
+    guardar(m, men)
+    for nac, id_, nombre in (("Extranjera", "det_menores_ext", "Detenciones e investigados de 14 a 17 años de nacionalidad extranjera"),
+                             ("Española", "det_menores_esp", "Detenciones e investigados de 14 a 17 años de nacionalidad española")):
+        m, s = interior("detenciones_menores", id_, nombre, "Detenciones e investigados", avisos_men,
+                        filtro={"nacionalidad": nac},
+                        extra={"pct": "% del total de detenciones e investigados de 14 a 17 años del mismo territorio, año y tipología"})
+        for cod, ters in s.items():
+            for ter, anios in ters.items():
+                for a, val in anios.items():
+                    t = men[cod][ter][a][0]
+                    val[2] = val[0] / t * 100 if t else None
+        guardar(m, s)
 
     # INE
     tasas = defaultdict(dict)

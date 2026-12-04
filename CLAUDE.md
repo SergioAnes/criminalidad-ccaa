@@ -53,7 +53,7 @@ indicador, cargado a demanda) → `npm run build`.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - La portada rediseñada y el detalle territorial de un indicador están publicados en main (`03494d8`).
 - Seguimiento por bloques:
-  1. Hecho: tests (`npx.cmd vitest run`, 25): rupturas, variación, cifras publicadas INE e Interior, coherencia.
+  1. Hecho: tests (`npx.cmd vitest run`, 29): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
@@ -67,5 +67,8 @@ indicador, cargado a demanda) → `npm run build`.
      La tabla 05001 identifica una ampliación de cobertura en 2015 que afecta a Cataluña, País Vasco y España.
      Se bloquea su variación interanual al cruzar el cambio. Verificación: 25 pruebas, build y revisión de las
      diez fichas en Chrome a 1366 y 390 píxeles, sin desbordamiento horizontal.
-  4. Fase 2: menores por nacionalidad y tipología (03003), ajuste por edad y sexo (D5), victimizaciones.
+  4. Fase 2. Hecho y publicado (4/12/2026): detenciones e investigados de 14 a 17 años (03003): total, extranjera y
+     española (publicada por Interior; no es cálculo propio), por tipología, sin tasas (D3), % del total de menores.
+     Ruptura nueva: Ertzaintza, detenciones por homicidios consumados desde 2016; las rupturas de una subtipología
+     bloquean también sus grupos padre. Pendiente: ajuste por edad y sexo (D5), victimizaciones.
   5. Vigilante de fuentes. `public/og.png`.

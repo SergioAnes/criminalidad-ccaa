@@ -6,6 +6,10 @@ const R = rupturas as Ruptura[];
 const DET = ["03001"];
 
 describe("rupturas de serie", () => {
+  it("menores (03003): Cataluña 2019→2020 no es comparable (entrada de los Mossos)", () => {
+    const rs = rupturasEntre(R, ["03003"], "Interior", "09", "T", 2019, 2020);
+    expect(variacion(60, 3886, rs).valor).toBeNull();
+  });
   it("un cambio en una subtipología bloquea también sus grupos padre y el total, no los grupos hermanos", () => {
     const afectadas = (dim: string) => rupturasEntre(R, DET, "Interior", "16", dim, 2015, 2016).some((r) => r.id === "ertzaintza-homicidios-2016");
     expect(["1.1.1", "1.1", "1", "T"].map(afectadas)).toEqual([true, true, true, true]);

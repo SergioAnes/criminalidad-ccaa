@@ -33,6 +33,23 @@ describe("cifras oficiales publicadas (no deben cambiar sin revisión)", () => {
   });
 });
 
+describe("detenciones e investigados de 14 a 17 años (03003)", () => {
+  it("2025: 25.701; española + extranjera = total en cada territorio, año y tipología", () => {
+    const t = leer("det_menores.json"), e = leer("det_menores_ext.json"), s = leer("det_menores_esp.json");
+    expect(t.T["00"]["2025"][0]).toBe(25701);
+    for (const tip of Object.keys(t)) for (const ter of Object.keys(t[tip])) for (const a of Object.keys(t[tip][ter]))
+      expect(e[tip][ter][a][0] + s[tip][ter][a][0], `${tip} ${ter} ${a}`).toBe(t[tip][ter][a][0]);
+  });
+  it("sin tasas (D3) y con la definición de menor de la metodología de Interior", () => {
+    for (const id of ["det_menores", "det_menores_ext", "det_menores_esp"]) {
+      const i = indice.indicadores.find((x: { id: string }) => x.id === id);
+      expect(i.tasa, id).toBeNull();
+      expect(i.ficha.definicion, id).toMatch(/14 a 17 años/);
+    }
+    expect(indice.indicadores.find((x: { id: string }) => x.id === "condenados_menores").ficha.definicion).toMatch(/^El INE/);
+  });
+});
+
 describe("Balance trimestral (provisional, D1)", () => {
   const obs = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "data", "observaciones", "balance.json"), "utf-8"));
   const total = (b: { filas: [string, string, number, number, number][] }, ter: string, cat = "T") => b.filas.find((f) => f[0] === ter && f[1] === cat)!;
