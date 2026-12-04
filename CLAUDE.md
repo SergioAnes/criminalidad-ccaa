@@ -60,7 +60,7 @@ indicador, cargado a demanda) → `npm run build`.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - La portada rediseñada y el detalle territorial de un indicador están publicados en main (`03494d8`).
 - Seguimiento por bloques:
-  1. Hecho: tests (`npx.cmd vitest run`, 40): rupturas, variación, cifras publicadas INE e Interior, coherencia.
+  1. Hecho: tests (`npx.cmd vitest run`, 41): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
@@ -83,6 +83,7 @@ indicador, cargado a demanda) → `npm run build`.
      Extranjera = Total − Española por celda porque los grupos UE no están completos en todos los años; se comprueba
      con 25704). Pendiente: victimizaciones.
   5. Mejoras de lectura (4/12/2026): comparabilidad entre comunidades (rayado), «Cómo leer los datos» con claves, ejemplos
-     calculados desde los JSON (ninguna cifra a mano) y glosario; frase «Cómo se lee» junto al dato. Pendiente: ejes
-     redondos, avisos visibles, gráfico de la tasa ajustada, nombres cortos en móvil, % de esclarecimiento.
+     calculados desde los JSON (ninguna cifra a mano) y glosario; frase «Cómo se lee» junto al dato. Ejes con valores
+     redondos (`ejeRedondo`), avisos del territorio abiertos, gráfico bruta/ajustada, nombres cortos en los botones
+     (`CORTOS`). Pendiente: % de esclarecimiento (comprobar si Interior publica su propia tasa).
   6. Vigilante de fuentes (aparcado). `public/og.png`.

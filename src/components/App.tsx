@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import mapa from "@/data/mapa-ccaa.json";
 import {
-  CCAA17, ESPANA, calidad, coberturaIncompleta, formato, formatoVar, rupturasEntre, variacion, variacionBalance,
+  CCAA17, ESPANA, calidad, coberturaIncompleta, ejeRedondo, formato, formatoEje, formatoVar, rupturasEntre, variacion, variacionBalance,
   type Ruptura, type Series,
 } from "@/lib/reglas";
 
@@ -27,6 +27,14 @@ type Balance = BalanceResumen & {
 type Medida = "valor" | "tasa" | "pct";
 type Estado = { vista: string; ind: string; dim: string; anio: number; medida: Medida; ter: string };
 
+// Nombre corto en los botones (el tema ya da el contexto); el completo va en el título del mapa y en la ayuda del botón.
+const CORTOS: Record<string, string> = {
+  hechos: "Infracciones registradas", ciber: "Cibercriminalidad", esclarecidos: "Hechos esclarecidos",
+  detenciones: "Total", det_extranjeros: "Nacionalidad extranjera", det_no_extranjeros: "No extranjeros (cálculo propio)",
+  det_pais: "Extranjeros por país", det_menores: "De 14 a 17 años", det_menores_ext: "14 a 17 años, extranjera",
+  det_menores_esp: "14 a 17 años, española", condenados: "Personas adultas", condenados_menores: "De 14 a 17 años",
+  delitos_condenados: "Delitos (adultos)",
+};
 const AZULES = ["#dbe7fb", "#a9c6f3", "#6f9ee6", "#3a73cf", "#1b4aa0"];
 const VISTAS = { datos: "Datos", comunidad: "Tu comunidad", trimestre: "Último trimestre (provisional)", metodo: "Cómo leer los datos" };
 const TITULARES: Record<string, string> = {
@@ -237,8 +245,8 @@ export function App() {
                 onClick={() => { if (ind.tema !== tema) set({ ind: indice.indicadores.find((i) => i.tema === tema)!.id }); }}>{tema}</button>)}
             </div>
             <div className="indicadores" role="group" aria-label="Indicador">
-              {indice.indicadores.filter((i) => i.tema === ind.tema).map((i) => <button key={i.id}
-                aria-pressed={i.id === ind.id} onClick={() => set({ ind: i.id })}>{i.nombre}</button>)}
+              {indice.indicadores.filter((i) => i.tema === ind.tema).map((i) => <button key={i.id} title={i.nombre}
+                aria-pressed={i.id === ind.id} onClick={() => set({ ind: i.id })}>{CORTOS[i.id] ?? i.nombre}</button>)}
             </div>
           </div>
           <section className="controles">
@@ -282,7 +290,7 @@ export function App() {
           {ind.id === "condenados" && !ficha && <AjusteEdadSexo rupturas={indice.rupturas} />}
           <FichaIndicador ind={ind} />
           <section className="avisos">
-            <Plegable resumen={`Avisos de este dato (${ind.avisos.length + notasTer(e.ter).length})`}>
+            <Plegable resumen={`Avisos de este dato (${ind.avisos.length + notasTer(e.ter).length})`} abierto={notasTer(e.ter).length > 0}>
               <ul>{ind.avisos.map((a, i) => <li key={i}>{a}</li>)}
                 {notasTer(e.ter).map((r) => <li key={r.id}><strong>{terNombre(e.ter)}, {anio}:</strong> {textoRuptura(r)}</li>)}</ul>
             </Plegable>
@@ -448,7 +456,7 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim }: Om
   // Con número, España y una comunidad no caben en la misma escala: se dibuja solo el territorio elegido.
   const dibujar = medida === "valor" && ter !== ESPANA ? [ter] : lineas;
   const vs = dibujar.flatMap((t) => anios.map((a) => val(t, a))).filter((v): v is number => v != null);
-  const max = Math.max(...vs, 0) * 1.08 || 1;
+  const { tope: max, marcas } = ejeRedondo(Math.max(...vs, 0));
   const x = (a: number) => m.l + ((a - anios[0]) / Math.max(1, anios.length - 1)) * (W - m.l - m.r);
   const y = (v: number) => H - m.b - (v / max) * (H - m.t - m.b);
   const rs = [...new Map(dibujar.flatMap((t) => rupturasEntre(ruptAll, ind.tablas_rupturas, ind.universo, t, dim, anios[0] - 1, anios[anios.length - 1])).map((r) => [r.id, r])).values()];
@@ -457,7 +465,7 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim }: Om
     <section className="panel"><h3>Evolución {anios[0]}–{anios[anios.length - 1]}</h3>
       <p className="sub">{ind.nombre} · {medida === "pct" ? ind.pct : unidadBreve(ind, medida)}</p>
       <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label={`Evolución de ${ind.nombre}`}>
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={m.l} x2={W - m.r} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={m.l - 6} y={y(max * f) + 4} textAnchor="end" className="eje">{formato(max * f, medida === "valor" ? "valor" : "tasa")}</text></g>)}
+        {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, medida)}</text></g>)}
         {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
         {rs.flatMap((r) => r.desde == null ? [] : [r.desde, ...(r.hasta != null && r.hasta + 1 <= anios[anios.length - 1] ? [r.hasta + 1] : [])].map((a) => (<g key={r.id + a}><line x1={x(a - 0.5)} x2={x(a - 0.5)} y1={m.t} y2={H - m.b} stroke={r.comparable_con_anteriores === false ? "var(--s2)" : "var(--grey-line)"} strokeDasharray="4 3" /><title>{periodoRuptura(r)}: {r.texto_fuente}</title></g>)))}
         {dibujar.map((t, i) => {
@@ -676,6 +684,35 @@ type Ajuste = { tabla: string; url: string; tabla_poblacion: string; url_poblaci
   metodo: string; extranjera: string; fuente: string; filas: [number, string, number, number, number, number][] };
 
 /** D5: tasa bruta y ajustada por edad y sexo, solo España, siempre juntas. */
+function GraficoAjuste({ aj, cambios }: { aj: Ajuste; cambios: Ruptura[] }) {
+  const W = 640, H = 250, m = { l: 40, r: 16, t: 14, b: 28 };
+  const anios = [...new Set(aj.filas.map((f) => f[0]))].sort((a, b) => a - b);
+  const { tope, marcas } = ejeRedondo(Math.max(...aj.filas.map((f) => Math.max(f[4], f[5]))));
+  const x = (a: number) => m.l + ((a - anios[0]) / Math.max(1, anios.length - 1)) * (W - m.l - m.r);
+  const y = (v: number) => H - m.b - (v / tope) * (H - m.t - m.b);
+  const series = [
+    { nac: "Extranjera", col: 5, color: "var(--s2)", guion: "", nombre: "Extranjera, ajustada" },
+    { nac: "Extranjera", col: 4, color: "var(--s2)", guion: "5 4", nombre: "Extranjera, bruta" },
+    { nac: "Española", col: 5, color: "var(--s1)", guion: "", nombre: "Española, ajustada" },
+    { nac: "Española", col: 4, color: "var(--s1)", guion: "5 4", nombre: "Española, bruta" },
+  ];
+  return (<>
+    <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label="Tasa bruta y ajustada por nacionalidad, España">
+      {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, "tasa")}</text></g>)}
+      {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
+      {cambios.filter((r) => r.desde! > anios[0] && r.desde! <= anios[anios.length - 1]).map((r) => <line key={r.id} x1={x(r.desde! - 0.5)} x2={x(r.desde! - 0.5)} y1={m.t} y2={H - m.b} stroke="var(--grey-line)" strokeDasharray="4 3"><title>{r.desde}: {r.texto_fuente}</title></line>)}
+      {series.map((s) => {
+        const pts = anios.map((a) => [a, aj.filas.find((f) => f[0] === a && f[1] === s.nac)?.[s.col] as number | undefined] as const).filter(([, v]) => v != null) as [number, number][];
+        return <g key={s.nombre}><polyline fill="none" stroke={s.color} strokeWidth={s.guion ? 1.6 : 2.4} strokeDasharray={s.guion} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
+          {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={s.guion ? 0 : 2.6} fill={s.color}><title>{s.nombre} {a}: {formato(v, "tasa")}</title></circle>)}
+          <text x={x(anios[anios.length - 1]) - 4} y={y(pts[pts.length - 1][1]) + (s.guion ? 14 : -11)} textAnchor="end" className="eje etiqueta-linea" fill={s.color}>{s.nombre}</text></g>;
+      })}
+    </svg>
+    <div className="leyenda"><span><i style={{ background: "var(--s2)" }} />Extranjera</span><span><i style={{ background: "var(--s1)" }} />Española</span>
+      <span>Línea continua: ajustada · discontinua: bruta</span>{cambios.length > 0 && <span><i className="raya" />Cambio en la serie</span>}</div>
+  </>);
+}
+
 function AjusteEdadSexo({ rupturas }: { rupturas: Ruptura[] }) {
   const [aj, setAj] = useState<Ajuste | null>(null);
   useEffect(() => { fetch("/datos/ajuste_edad_sexo.json").then((r) => r.json()).then(setAj); }, []);
@@ -698,7 +735,12 @@ function AjusteEdadSexo({ rupturas }: { rupturas: Ruptura[] }) {
       <p>Las tasas de condena cambian mucho con la edad y el sexo, y cada nacionalidad tiene una estructura de edad y sexo distinta.
         La <strong>tasa ajustada</strong> calcula la tasa que tendría cada grupo con la misma estructura de edad y sexo que el
         conjunto de la población residente adulta. No tiene en cuenta otros factores y no indica causas.</p>
-      <div className="tabla-scroll"><table>
+      <GraficoAjuste {...{ aj, cambios }} />
+      {(() => { const e = dato(anios[0], "Extranjera"), s = dato(anios[0], "Española"); return e && s && (
+        <p className="lectura"><strong>Cómo se lee:</strong> en {anios[0]}, la tasa bruta de la nacionalidad extranjera fue de {formato(e[4], "tasa")}
+          {" "}por 1.000 y la de la española, de {formato(s[4], "tasa")}. Con la misma estructura de edad y sexo, serían {formato(e[5], "tasa")}
+          {" "}y {formato(s[5], "tasa")}. La diferencia que queda no indica causas.</p>); })()}
+      <Plegable resumen="Tabla con todas las cifras"><div className="tabla-scroll"><table>
         <thead><tr><th rowSpan={2}>Año</th>{nacs.map((n) => <th key={n} colSpan={n === "Total" ? 1 : 2}>{n}</th>)}</tr>
           <tr><th>Bruta</th><th>Ajustada</th><th>Bruta</th><th>Ajustada</th><th>Bruta</th></tr></thead>
         <tbody>{anios.map((a) => {
@@ -713,7 +755,7 @@ function AjusteEdadSexo({ rupturas }: { rupturas: Ruptura[] }) {
             })}
           </tr>;
         })}</tbody>
-      </table></div>
+      </table></div></Plegable>
       <p className="nota">Por 1.000 habitantes de 18 y más años de cada nacionalidad, población residente a 1 de julio (INE).
         En el total, la tasa bruta y la ajustada coinciden: es la propia población de referencia.
         {cambios.length > 0 && <> * Año con cambio en la serie: {cambios.map((r) => `${r.desde}, ${r.texto_fuente}`).join(" · ")}</>}</p>
