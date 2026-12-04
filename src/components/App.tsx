@@ -17,7 +17,7 @@ type Indicador = {
   tasa: string | null; pct?: string; avisos: string[]; periodos: [number, number];
 };
 type Territorio = { cod: string; nombre: string; mapa: string | null };
-type BalanceResumen = { trimestre: string; etiqueta: string; meses: string; anio: number; fecha_captura: string };
+type BalanceResumen = { trimestre: string; etiqueta: string; meses: string; anio: number; fecha_captura: string; fecha_fichero_fuente?: string };
 type Indice = { actualizado: string; territorios: Territorio[]; indicadores: Indicador[]; balance: BalanceResumen; rupturas: Ruptura[] };
 type Balance = BalanceResumen & {
   anio_anterior: number; periodos: [string, string]; titulo: string; tabla: string; url: string; pagina: string;
@@ -41,9 +41,9 @@ const VISTAS = { datos: "Datos", comunidad: "Tu comunidad", trimestre: "Último 
 const hastaMes = (b: BalanceResumen) => `${b.anio} hasta ${b.meses.split("-").pop()}`;
 const vistaNombre = (v: string, b: BalanceResumen) => v === "trimestre" ? `${hastaMes(b)} (provisional)` : VISTAS[v as keyof typeof VISTAS];
 const TITULARES: Record<string, string> = {
-  "Delitos registrados": "¿Cómo evolucionan las infracciones registradas en tu comunidad?",
-  "Detenciones e investigados": "¿Cómo evolucionan las detenciones e investigaciones en tu comunidad?",
-  "Condenas": "¿Cómo evolucionan las condenas dictadas por los juzgados de tu comunidad?",
+  "Delitos registrados": "Infracciones penales registradas por la policía en cada comunidad",
+  "Detenciones e investigados": "Detenciones e investigaciones policiales en cada comunidad",
+  "Condenas": "Personas condenadas en cada comunidad, según el juzgado que condena",
 };
 
 function unidadBreve(ind: Indicador, medida: Medida) {
@@ -120,7 +120,7 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
     const graves = todas.filter((r) => incompleta.includes(r) || r.comparable_con_anteriores === false);
     const etiqueta = (r: Ruptura) => incompleta.includes(r) ? `No comparable con otras comunidades en ${anio}`
       : `Cambio en ${anio}: no comparable con ${anio - 1}`;
-    return { todas, graves, etiqueta };
+    return { todas, graves, etiqueta, noComparable: incompleta.length > 0 };
   };
   return <div className="resumen-anual"><p className="fuente">{nombre}, {anio}. Datos descargados el {indice.actualizado.split("-").reverse().join("/")};
     la fuente y el estado de cada cifra van en su tarjeta.</p>{temas.map((tema) => {
@@ -139,11 +139,13 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
       <div className="filas-indicadores">{inds.map((i) => {
         const dim = i.dimension.defecto;
         const valor = resumen[i.id]?.[ter]?.[anio];
-        const { todas: rupturas, graves: advertencias, etiqueta } = avisosDe(i);
+        const { todas: rupturas, graves: advertencias, etiqueta, noComparable } = avisosDe(i);
+        // La unidad se omite si repite el nombre del indicador (p. ej., «Detenciones e investigados de 14 a 17 años»).
+        const unidad = i.nombre.toLocaleLowerCase("es").startsWith(i.unidad.toLocaleLowerCase("es")) ? "" : i.unidad;
         const q = new URLSearchParams({ dato: i.id, dim, anio: String(anio), medida: "valor", ccaa: ter });
         return <article className="tarjeta resumen-indicador" key={i.id}>
           <h3>{valor == null ? i.nombre : <a href={`#datos?${q}`}>{i.nombre}</a>}</h3>
-          <div className="cifra">{valor == null ? <strong>Sin dato para {anio}</strong> : <><strong className="t-valor">{formato(valor, "valor")}</strong> <span>{i.unidad}</span></>}</div>
+          <div className="cifra">{valor == null ? <strong>Sin dato para {anio}</strong> : <><strong className={"t-valor" + (noComparable ? " atenuada" : "")}>{formato(valor, "valor")}</strong> <span>{unidad}</span></>}</div>
           <FuenteDato ind={i} breve />
           {advertencias.map((r) => <p className="t-aviso" key={r.id}>⚠ {etiqueta(r).replace(/^Cambio en \d{4}: n/, "N").replace(/ en \d{4}$/, "")}</p>)}
           {valor != null && valor < 20 && <p className="t-aviso">Recuento pequeño.</p>}
@@ -310,7 +312,16 @@ export function App() {
       )}
       {e.vista === "trimestre" && <BalanceVista {...{ indice, ter: e.ter, onTer: (t: string) => set({ ter: t }) }} />}
       {e.vista === "metodo" && <Metodo indice={indice} />}
-      <footer className="pie">Web neutral con datos oficiales. Describe; no atribuye causas. Actualizado con datos descargados el {indice.actualizado.split("-").reverse().join("/")}.</footer>
+      <footer className="pie">Web neutral con datos oficiales. Describe; no atribuye causas.<br />
+        {(() => {
+          // Cuándo publicó cada fuente lo que se muestra (fecha más reciente de sus ficheros o tablas).
+          const ult = (u: string) => indice.indicadores.filter((i) => i.universo === u).map((i) => i.fecha_fuente ?? "").sort().pop();
+          const anio = (u: string) => Math.max(...indice.indicadores.filter((i) => i.universo === u).map((i) => i.periodos[1]));
+          const fi = ult("Interior"), fn = ult("INE"), fb = indice.balance.fecha_fichero_fuente;
+          return <>Datos anuales: Interior ({anio("Interior")}){fi && <>, último fichero de la fuente del {fechaPx(fi)}</>}; INE ({anio("INE")}){fn && <>, tablas actualizadas el {fechaPx(fn)}</>}.
+            {fb && <> Balance provisional ({indice.balance.meses} {indice.balance.anio}): {fechaPx(fb)}.</>} Ambas fuentes publican los datos anuales una vez al año.
+            Descargados el {indice.actualizado.split("-").reverse().join("/")}.</>;
+        })()}</footer>
     </div>
   );
 }
@@ -358,7 +369,7 @@ function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter,
           <select value={t} onChange={(x) => onTer(x.target.value)}>
             {[ESPANA, ...CCAA17, "18", "19"].map((cod) => <option key={cod} value={cod}>{terNombre(cod)}</option>)}
           </select></label> : <div className="t-ter">Referencia nacional · España</div>}
-        <div className="cifra"><strong className="t-valor">{formato(val(t, anio), medida)}</strong>
+        <div className="cifra"><strong className={"t-valor" + (t !== ESPANA && notasTer(t).length ? " atenuada" : "")}>{formato(val(t, anio), medida)}</strong>
           <span>{unidadBreve(ind, medida)}</span></div>
         <div className="t-dim">{dimEtiqueta} · {anio}</div>
         <FuenteDato ind={ind} />

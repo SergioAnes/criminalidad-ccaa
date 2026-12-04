@@ -71,7 +71,7 @@ def main() -> None:
   text {{ font-family: Inter, sans-serif; text-anchor: middle; }}
 </style></head><body>
 <div><p class="marca">Criminalidad por comunidades</p>
-<h1>¿Cómo evolucionan las infracciones registradas en tu comunidad?</h1>
+<h1>Infracciones penales registradas por la policía en cada comunidad</h1>
 <p class="sub">Delitos registrados, detenciones y condenas de las 17 comunidades, con datos oficiales del Ministerio del
 Interior y del INE y su fuente.</p></div>
 <figure><svg viewBox="0 0 {mapa["w"]} {mapa["h"]}" id="mapa">

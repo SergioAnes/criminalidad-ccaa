@@ -143,6 +143,9 @@ def main() -> None:
     if "ine" in fuentes:
         for clave, filtro in INE_TABLAS.items():
             guardar("ine", f"{clave}.json", INE.format(tabla=clave.split("_")[0], filtro=filtro), manifest)
+        # Fecha de la última actualización de cada tabla en el INE (se muestra junto a la fuente).
+        for op in ("CONA", "CONM"):
+            guardar("ine", f"tablas_{op}.json", f"https://servicios.ine.es/wstempus/js/ES/TABLAS_OPERACION/{op}", manifest)
     if "balance" in fuentes:
         for t in sorted({ultimo_trimestre(), CIERRE_VERIFICADO}):
             guardar("balance", f"balance_{t}_ccaa.px", balance_ccaa(t), manifest)

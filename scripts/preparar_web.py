@@ -8,7 +8,21 @@ import json
 import re
 from collections import defaultdict
 
-from comun import DATOS, RAIZ, TERRITORIOS
+from comun import DATOS, RAIZ, TERRITORIOS, ultimo_original
+
+MESES_EN = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
+
+
+def actualizacion_ine() -> dict[str, str]:
+    """Tabla INE -> fecha (AAAAMMDD) de su última actualización según la API (campo Ultima_Modificacion,
+    p. ej. «Tue Jul 14 11:00:00 CEST 2026»)."""
+    fechas = {}
+    for op in ("CONA", "CONM"):
+        for t in json.loads(ultimo_original("ine", f"tablas_{op}.json")["ruta"].read_text(encoding="utf-8")):
+            m = re.match(r"\w{3} (\w{3}) (\d{1,2}) .* (\d{4})$", t.get("Ultima_Modificacion", ""))
+            if m:
+                fechas[str(t["Id"])] = f"{m.group(3)}{MESES_EN[m.group(1)]:02d}{int(m.group(2)):02d}"
+    return fechas
 from fichas import ficha
 
 SALIDA = RAIZ / "public" / "datos"
@@ -207,6 +221,7 @@ def main() -> None:
         guardar({"id": id_, "nombre": nombre, "tema": "Condenas", "universo": "INE", "unidad": d["unidad"],
                  "tabla": d["tabla"], "tablas_rupturas": [d["tabla"]], "fuente": ine["fuente"], "url": d["url"],
                  "estado": "definitivo", "fecha_captura": d["fecha_captura"], "lugar": d["lugar"],
+                 "fecha_fuente": actualizacion_ine().get(str(d["tabla"])),
                  "dimension": {"nombre": "Nacionalidad", "valores": valores, "defecto": "Total"},
                  "tasa": INE_TASA, "pct": "% del total de su territorio y año",
                  "avisos": AVISOS_COMUNES["ine"] + ([
@@ -219,7 +234,7 @@ def main() -> None:
     ult = {k: v for k, v in bal["ultimo"].items() if k != "dims"}
     ult.update({"fuente": bal["fuente"], "estado": bal["estado"], "avisos": AVISOS_BALANCE(ult)})
     (SALIDA / "balance.json").write_text(json.dumps(ult, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    balance_indice = {k: ult[k] for k in ("trimestre", "etiqueta", "meses", "anio", "fecha_captura")}
+    balance_indice = {k: ult[k] for k in ("trimestre", "etiqueta", "meses", "anio", "fecha_captura", "fecha_fichero_fuente")}
 
     # D5: tasa ajustada por edad y sexo (solo España), cargada a demanda por el panel de condenas.
     aj = dict(ine["ajuste_edad_sexo"])
