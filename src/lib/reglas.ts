@@ -93,3 +93,15 @@ export function variacionBalance(anterior: number, actual: number, varFuente: nu
   const v = variacion(anterior, actual, rupturas);
   return v.valor == null ? v : { ...v, valor: varFuente };
 }
+
+/** Eje con valores redondos (1, 2, 2,5 o 5 × 10^k): el paso más pequeño que deja como mucho 5 tramos desde 0. */
+export function ejeRedondo(maximo: number): { tope: number; marcas: number[] } {
+  if (!(maximo > 0)) return { tope: 1, marcas: [0, 0.25, 0.5, 0.75, 1] };
+  const pot = 10 ** Math.floor(Math.log10(maximo / 5));
+  const paso = [1, 2, 2.5, 5, 10, 20].map((k) => k * pot).find((p) => Math.ceil(maximo / p - 1e-9) <= 5)!;
+  const tope = Math.ceil(maximo / paso - 1e-9) * paso;
+  const marcas = Array.from({ length: Math.round(tope / paso) + 1 }, (_, i) => Number((i * paso).toPrecision(12)));
+  return { tope, marcas };
+}
+const fmtEje = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
+export const formatoEje = (v: number, medida: "valor" | "tasa" | "pct") => fmtEje.format(v) + (medida === "pct" ? " %" : "");

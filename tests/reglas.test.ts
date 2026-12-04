@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rupturas from "../src/data/rupturas.json";
-import { calidad, coberturaIncompleta, formatoVar, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
+import { calidad, coberturaIncompleta, ejeRedondo, formatoVar, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
 
 const R = rupturas as Ruptura[];
 const DET = ["03001"];
@@ -105,6 +105,16 @@ describe("cobertura incompleta entre comunidades", () => {
   });
   it("las reformas legales no hacen incompleta a ninguna comunidad", () => {
     expect(ids(["01001"], "13", "1.4", 2014)).toHaveLength(0);
+  });
+});
+
+describe("eje redondo", () => {
+  it("marcas redondas que cubren el máximo", () => {
+    expect(ejeRedondo(109723).marcas).toEqual([0, 25000, 50000, 75000, 100000, 125000]);
+    expect(ejeRedondo(61.1).marcas).toEqual([0, 20, 40, 60, 80]);
+    expect(ejeRedondo(0.9).marcas).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(ejeRedondo(2472325).marcas).toEqual([0, 500000, 1000000, 1500000, 2000000, 2500000]);
+    expect(ejeRedondo(39.7).tope).toBeGreaterThanOrEqual(39.7);
   });
 });
 
