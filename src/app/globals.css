@@ -100,7 +100,12 @@ select { min-width: 0; max-width: 100%; padding: 7px 9px; border-radius: 8px; bo
 .mapa path[role="button"] { cursor: pointer; }
 .mapa path[role="button"]:is(:hover, :focus-visible) { stroke: var(--fg); stroke-width: 2; }
 .evolucion { max-width: 850px; }
-.mapa-vacio p { color: var(--muted); }
+.mapa-vacio { display: flex; flex-direction: column; justify-content: center; min-height: 320px; }
+.mapa-vacio .sin-mapa-et { margin: 0 0 6px; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mapa-vacio h2 { margin-top: 0; }
+.mapa-vacio .porque { color: var(--fg); line-height: 1.55; max-width: 60ch; }
+.mapa-vacio .alternativas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.mapa-vacio .nota { margin-top: 4px; }
 .leyenda { display: flex; flex-wrap: wrap; gap: 10px; font-size: .78rem; color: var(--muted); margin-top: 6px; }
 .leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .leyenda i.raya { width: 0; height: 12px; border-left: 2px dashed var(--s2); border-radius: 0; }

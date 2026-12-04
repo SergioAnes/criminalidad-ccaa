@@ -322,7 +322,7 @@ export function App() {
             {ficha ? <>{tarjetas}{evolucion}</> : <>
               <div className="rejilla">
                 {cambioProps ? <MapaCambio {...{ ind, anio, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta, ...cambioProps }} />
-                  : <Mapa {...{ ind, anio, val, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta, notasTer }} />}
+                  : <Mapa {...{ ind, anio, val, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta, notasTer, medidas, ir: set, onComparar: comparar }} />}
                 <div className="resumen-territorial">{tarjetas}<a href={enlace("comunidad")}>Ver todos los datos de {terNombre(e.ter)} →</a></div>
               </div>
               <div className="panel detalle">
@@ -454,18 +454,49 @@ function Silueta({ titulo, relleno, texto, sel, onSel }: { titulo: string; relle
   </svg>;
 }
 
-function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta, notasTer }: Omit<P, "n"> & {
-  onSel: (t: string) => void; sel: string; dimEtiqueta: string; notasTer: (t: string) => Ruptura[] }) {
+const NOMBRE_MEDIDA: Record<Medida, string> = { valor: "Número", tasa: "Por 1.000 hab.", pct: "% del total" };
+
+/** Cuando un dato no tiene mapa, se dice por qué y qué alternativa lo tiene (si no, el hueco parece un error). */
+function SinMapa({ titulo, dimEtiqueta, porque, children }: { titulo: string; dimEtiqueta: string; porque: React.ReactNode; children?: React.ReactNode }) {
+  return <section className="panel mapa-vacio" aria-label={titulo}>
+    <p className="sin-mapa-et">Este dato no tiene mapa</p>
+    <h2>{titulo}</h2><p className="sub">{dimEtiqueta}</p>
+    <p className="porque">{porque}</p>
+    {children && <div className="alternativas">{children}</div>}
+    <p className="nota">Las cifras de cada comunidad están en la comparación y en la tabla, debajo.</p>
+  </section>;
+}
+
+function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta, notasTer, medidas, ir, onComparar }: Omit<P, "n"> & {
+  onSel: (t: string) => void; sel: string; dimEtiqueta: string; notasTer: (t: string) => Ruptura[];
+  medidas: Medida[]; ir: (p: Partial<Estado>) => void; onComparar: () => void }) {
   const titulo = [ind.nombre, medida === "tasa" ? unidadBreve(ind, medida) : medida === "pct" ? "(% del total)" : "", "·", anio].filter(Boolean).join(" ");
   const incompletas = CCAA17.filter((t) => notasTer(t).length);
   // Las comunidades con cobertura incompleta ese año no cuentan para los tramos (como Ceuta y Melilla).
   const vals = CCAA17.filter((t) => !incompletas.includes(t)).map((t) => val(t, anio)).filter((v): v is number => v != null).sort((a, b) => a - b);
-  if (medida === "valor" || ind.sin_ranking || !vals.length) return (
-    <section className="panel mapa-vacio"><h2>{titulo}</h2><p>{dimEtiqueta}</p>
-      <p>{ind.sin_ranking ? "La fuente no ofrece un denominador compatible para un mapa comparativo." : medida === "valor"
-        ? "El mapa compara tasas o porcentajes. Los recuentos se pueden consultar en la comparación y en la tabla."
-        : val(ESPANA, anio) != null ? "Este dato solo existe para el conjunto de España: no hay valores por comunidad que representar."
-        : "Sin valores territoriales disponibles para representar esta selección."}</p></section>);
+  const otras = medidas.filter((m) => m !== "valor");
+  const detenciones = ind.tema === "Detenciones e investigados";
+  const botonComparar = ind.periodos[1] > ind.periodos[0] && <button className="boton" onClick={onComparar}>Ver en el mapa el cambio entre dos años</button>;
+  if (ind.sin_ranking) return <SinMapa titulo={titulo} dimEtiqueta={dimEtiqueta}
+    porque="Son recuentos por país de nacionalidad y no hay una población con la que dividirlos: incluyen a personas no residentes (turismo, población de paso). Un mapa de recuentos mostraría sobre todo el tamaño de cada comunidad.">
+    <button className="boton" onClick={() => ir({ ind: "det_extranjeros", medida: "pct" })}>Ver el % de nacionalidad extranjera por comunidad</button>
+  </SinMapa>;
+  if (medida === "valor" && otras.length) return <SinMapa titulo={titulo} dimEtiqueta={dimEtiqueta}
+    porque="El mapa no muestra recuentos: reflejarían sobre todo el tamaño de cada comunidad (las más pobladas saldrían siempre arriba). Para comparar comunidades hace falta una tasa o un porcentaje.">
+    {otras.map((m) => <button key={m} className="boton" onClick={() => ir({ medida: m })}>Ver el mapa en «{NOMBRE_MEDIDA[m]}»</button>)}
+  </SinMapa>;
+  if (medida === "valor") return <SinMapa titulo={titulo} dimEtiqueta={dimEtiqueta}
+    porque={detenciones ? <>Las detenciones e investigaciones solo se publican como recuentos, y un mapa de recuentos mostraría sobre todo el
+      tamaño de cada comunidad. Tampoco calculamos una tasa por habitante: se cuentan actuaciones (una persona puede figurar varias veces)
+      e incluyen a no residentes, así que dividir por la población residente daría una cifra engañosa.</>
+      : "La fuente solo publica recuentos para este dato, y un mapa de recuentos mostraría sobre todo el tamaño de cada comunidad."}>
+    {botonComparar}
+  </SinMapa>;
+  if (!vals.length) return <SinMapa titulo={titulo} dimEtiqueta={dimEtiqueta}
+    porque={val(ESPANA, anio) != null ? "Este dato solo existe para el conjunto de España: la fuente no lo publica por comunidad."
+      : "No hay valores por comunidad para esta selección."}>
+    {medidas.length > 1 && medidas.filter((m) => m !== medida).map((m) => <button key={m} className="boton" onClick={() => ir({ medida: m })}>Probar con «{NOMBRE_MEDIDA[m]}»</button>)}
+  </SinMapa>;
   const corte = (q: number) => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))];
   const cortes = [0.2, 0.4, 0.6, 0.8].map(corte);
   const color = (v: number | null) => v == null ? "var(--surface-2)" : AZULES[cortes.filter((c) => v >= c).length];
@@ -542,11 +573,10 @@ function MapaCambio({ ind, anio, desde, medida, terNombre, cambio, inc, sel, onS
   const titulo = `${ind.nombre}: cambio ${queCambia(ind, medida)}, ${desde}–${anio}`;
   const incompletas = CCAA17.filter((t) => inc(t).length);
   const comps = CCAA17.filter((t) => !incompletas.includes(t)).map((t) => cambio(t).valor).filter((v): v is number => v != null);
-  if (ind.sin_ranking || !comps.length) return (
-    <section className="panel mapa-vacio"><h2>{titulo}</h2><p>{dimEtiqueta}</p>
-      <p>{ind.sin_ranking ? "La fuente no ofrece un denominador compatible para un mapa comparativo."
-        : `Ninguna comunidad tiene un cambio comparable entre ${desde} y ${anio} para esta selección. Prueba con otro año inicial.`}</p>
-      {!ind.sin_ranking && <SinCambio {...{ ters: CCAA17, cambio, terNombre, desde, anio }} />}</section>);
+  if (ind.sin_ranking || !comps.length) return <SinMapa titulo={titulo} dimEtiqueta={dimEtiqueta}
+    porque={ind.sin_ranking ? "Son recuentos por país de nacionalidad: la fuente no los cruza con un dato comparable entre comunidades."
+      : `Ninguna comunidad tiene un cambio comparable entre ${desde} y ${anio} para esta selección: entre esos años la fuente cambió su cobertura o faltan datos. Prueba con un año inicial más reciente.`}>
+    {!ind.sin_ranking && <SinCambio {...{ ters: CCAA17, cambio, terNombre, desde, anio }} />}</SinMapa>;
   const u = umbralCambio(comps);
   const uTxt = formatoCambio(u, medida).replace("+", "");
   const color = (v: number | null) => v == null ? "var(--surface-2)" : Math.abs(v) < 0.05 ? CERO : v < 0 ? BAJA[v <= -u ? 0 : 1] : SUBE[v >= u ? 1 : 0];
