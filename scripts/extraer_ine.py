@@ -161,11 +161,85 @@ def main() -> None:
     p25 = {(t, a): v for t, a, v in pe}[("00", 2025)]
     if round(1984908 / p25 * 1000, 1) != 40.4 or round(489248 / p25 * 1000, 1) != 10.0:
         raise SystemExit("La población a 1 de enero no reproduce las tasas del Balance de Interior (40,4 y 10,0)")
+    publicado = {(n_, a_): v for t, sexo, n_, a_, v in filas if t == "00" and sexo == "Total"}
+    sal["ajuste_edad_sexo"] = ajuste_edad_sexo(publicado)
     sal["poblacion_1_enero"] = {"tabla": "59238", "url": WEB.format(t=59238), "uso": "Denominador de Interior",
                                 "dims": ["territorio", "periodo", "poblacion"], "filas": pe}
     (DATOS / "observaciones" / "ine.json").write_text(json.dumps(sal, ensure_ascii=False, separators=(",", ":")),
                                                      encoding="utf-8")
     print(f"OK: ine.json ({len(filas)} + {len(filas_m)} + {len(filas_d)} filas, {len(tasas)} tasas)")
+
+
+# --- D5: tasa de condenados adultos ajustada por edad y sexo (solo España) -----------------------------------------------
+TRAMOS = [(18, 20, "De 18 a 20 años"), (21, 25, "De 21 a 25 años"), (26, 30, "De 26 a 30 años"),
+          (31, 35, "De 31 a 35 años"), (36, 40, "De 36 a 40 años"), (41, 50, "De 41 a 50 años"),
+          (51, 60, "De 51 a 60 años"), (61, 70, "De 61 a 70 años"), (71, 200, "71 y más años")]
+
+
+def tramo(a: int) -> str | None:
+    return next((n for lo, hi, n in TRAMOS if lo <= a <= hi), None)
+
+
+def ajuste_edad_sexo(publicado: dict) -> dict:
+    """Estandarización directa (D5). Numerador: 25645 (España, sexo × 9 tramos de edad × nacionalidad). Denominador:
+    56938, población a 1 de julio por edad simple, agrupada en los mismos tramos. Población estándar: la población
+    residente total de 18 y más años del mismo año, por sexo y tramo. La tabla no trae la fila «Extranjera»: se obtiene
+    como total − española en cada celda (los grupos UE27_2020 no suman el total antes de 2020). Comprueba que los
+    totales coinciden con 25704 y que la tasa bruta reproduce la publicada por el INE en 2025."""
+    datos, o = cargar("25645.json")
+    n = collections.defaultdict(float)
+    for x in datos:
+        p = [q.strip() for q in x["Nombre"].split(".") if q.strip()]
+        if "Dato base" not in p or "Total Nacional" not in p:
+            continue
+        for d in x["Data"]:
+            n[(p[0], p[1], p[2], d["Anyo"])] = d["Valor"]
+    pob = collections.defaultdict(float)
+    for nat, nom in (("total", "Total"), ("espanola", "Española"), ("extranjera", "Extranjera")):
+        for sx, sexo in (("h", "Hombres"), ("m", "Mujeres")):
+            serie, _ = cargar(f"56938_{nat}_{sx}.json")
+            for x in serie:
+                a = edad([q.strip() for q in x["Nombre"].split(".")])
+                if a is None or tramo(a) is None:
+                    continue
+                for d in x["Data"]:
+                    if fecha(d).endswith("-07-01"):
+                        pob[(sexo, nom, tramo(a), int(fecha(d)[:4]))] += d["Valor"]
+    celdas = [(s, t) for s in ("Hombres", "Mujeres") for _, _, t in TRAMOS]
+    num = lambda s, nac, t, a: n[(s, "Total", t, a)] - n[(s, "Española", t, a)] if nac == "Extranjera" else n[(s, nac, t, a)]
+    filas, err, pequenas = [], [], 0
+    for a in sorted({k[3] for k in n}):
+        if not all(pob[(s, "Total", t, a)] for s, t in celdas):
+            continue
+        peso = {c: pob[(c[0], "Total", c[1], a)] for c in celdas}
+        total_peso = sum(peso.values())
+        for nac in ("Total", "Española", "Extranjera"):
+            casos = sum(num(s, nac, t, a) for s, t in celdas)
+            if casos != publicado[(nac, a)]:
+                err.append(f"{a} {nac}: 25645 suma {casos}, 25704 publica {publicado[(nac, a)]}")
+            if any(num(s, nac, t, a) < 0 for s, t in celdas):
+                err.append(f"{a} {nac}: celda negativa")
+            pequenas += sum(1 for s, t in celdas if num(s, nac, t, a) < 5 or pob[(s, nac, t, a)] < 1000)
+            p_total = sum(pob[(s, nac, t, a)] for s, t in celdas)
+            bruta = casos / p_total * 1000
+            ajustada = sum(peso[c] / total_peso * num(c[0], nac, c[1], a) / pob[(c[0], nac, c[1], a)] for c in celdas) * 1000
+            filas.append([a, nac, casos, p_total, bruta, ajustada])
+    b25 = {nac: br for a, nac, _, _, br, _ in filas if a == 2025}
+    for nac, pub in (("Total", 7.4), ("Española", 6.1), ("Extranjera", 15.3)):
+        if round(b25[nac], 1) != pub:
+            err.append(f"2025 {nac}: tasa bruta {b25[nac]:.3f}, el INE publica {pub}")
+    if err:
+        raise SystemExit("Ajuste por edad y sexo, no cuadra:\n  " + "\n  ".join(err[:20]))
+    print(f"Ajuste por edad y sexo: {len(filas)} tasas; totales = 25704 y bruta 2025 = publicada: OK"
+          f" ({pequenas} celdas con menos de 5 casos o 1.000 habitantes)")
+    return {"tabla": "25645", "url": WEB.format(t=25645), "descarga": o["url"], "fecha_captura": o["fecha_captura"],
+            "tabla_poblacion": "56938", "url_poblacion": WEB.format(t=56938),
+            "metodo": "Estandarización directa por sexo y 9 tramos de edad (18 y más años). Población estándar: "
+                      "población residente total de 18 y más años del mismo año a 1 de julio (INE).",
+            "extranjera": "Total − española en cada celda de sexo y edad (cálculo propio; el total coincide con el "
+                          "de extranjeros publicado en la tabla 25704)",
+            "celdas_pequenas": pequenas,
+            "dims": ["periodo", "nacionalidad", "condenados", "poblacion", "tasa_bruta", "tasa_ajustada"], "filas": filas}
 
 
 def comprobar(tasas: list) -> None:

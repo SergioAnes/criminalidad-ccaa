@@ -122,6 +122,7 @@ select { min-width: 0; max-width: 100%; padding: 7px 9px; border-radius: 8px; bo
 table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 th:first-child, td:first-child { text-align: left; }
+thead tr + tr th:first-child { text-align: right; }
 tr.espana td { font-weight: 700; background: var(--surface-2); }
 .boton { margin-top: 10px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; background: var(--surface); font-weight: 600; cursor: pointer; }
 .plegable { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }

@@ -261,6 +261,7 @@ export function App() {
             </>}
           </>)}
 
+          {ind.id === "condenados" && !ficha && <AjusteEdadSexo rupturas={indice.rupturas} />}
           <FichaIndicador ind={ind} />
           <section className="avisos">
             <Plegable resumen={`Avisos de este dato (${ind.avisos.length + notasTer(e.ter).length})`}>
@@ -525,4 +526,61 @@ function BalanceVista({ indice, ter, onTer }: { indice: Indice; ter: string; onT
           Estado: {b.estado}. Fichero de la fuente: {fechaPx(b.fecha_fichero_fuente)}. Descargado: {b.fecha_captura.split("-").reverse().join("/")}.</p>
       </section>
     </main>);
+}
+
+type Ajuste = { tabla: string; url: string; tabla_poblacion: string; url_poblacion: string; fecha_captura: string;
+  metodo: string; extranjera: string; fuente: string; filas: [number, string, number, number, number, number][] };
+
+/** D5: tasa bruta y ajustada por edad y sexo, solo España, siempre juntas. */
+function AjusteEdadSexo({ rupturas }: { rupturas: Ruptura[] }) {
+  const [aj, setAj] = useState<Ajuste | null>(null);
+  useEffect(() => { fetch("/datos/ajuste_edad_sexo.json").then((r) => r.json()).then(setAj); }, []);
+  if (!aj) return null;
+  const anios = [...new Set(aj.filas.map((f) => f[0]))].sort((a, b) => b - a);
+  const dato = (a: number, nac: string) => aj.filas.find((f) => f[0] === a && f[1] === nac);
+  const cambios = rupturas.filter((r) => r.fuente === "Todas" && r.desde != null && r.tablas === "todas");
+  const nacs = ["Española", "Extranjera", "Total"];
+  const csv = () => {
+    const cab = ["periodo", "nacionalidad", "condenados", "poblacion_18_y_mas_1_julio", "tasa_bruta_por_1000", "tasa_ajustada_por_1000", "metodo", "fuente", "tablas", "fecha_captura"];
+    const lineas = aj.filas.map((f) => [...f, aj.metodo, aj.fuente, `${aj.tabla} y ${aj.tabla_poblacion}`, aj.fecha_captura]);
+    const texto = [cab, ...lineas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const el = document.createElement("a");
+    el.href = URL.createObjectURL(new Blob(["﻿" + texto], { type: "text/csv;charset=utf-8" }));
+    el.download = "condenados-tasa-ajustada-edad-sexo.csv"; el.click();
+  };
+  return (
+    <section className="panel ajuste">
+      <h2>España: tasa bruta y tasa ajustada por edad y sexo</h2>
+      <p>Las tasas de condena cambian mucho con la edad y el sexo, y cada nacionalidad tiene una estructura de edad y sexo distinta.
+        La <strong>tasa ajustada</strong> calcula la tasa que tendría cada grupo con la misma estructura de edad y sexo que el
+        conjunto de la población residente adulta. No tiene en cuenta otros factores y no indica causas.</p>
+      <div className="tabla-scroll"><table>
+        <thead><tr><th rowSpan={2}>Año</th>{nacs.map((n) => <th key={n} colSpan={n === "Total" ? 1 : 2}>{n}</th>)}</tr>
+          <tr><th>Bruta</th><th>Ajustada</th><th>Bruta</th><th>Ajustada</th><th>Bruta</th></tr></thead>
+        <tbody>{anios.map((a) => {
+          const c = cambios.find((r) => r.desde === a);
+          return <tr key={a} className={a === anios[0] ? "espana" : ""}>
+            <td>{a}{c && <span className="no-comp" title={c.texto_fuente}> *</span>}</td>
+            {nacs.flatMap((n) => {
+              const f = dato(a, n);
+              const celdas = [<td key={n + "b"}>{formato(f?.[4], "tasa")}</td>];
+              if (n !== "Total") celdas.push(<td key={n + "a"}><strong>{formato(f?.[5], "tasa")}</strong></td>);
+              return celdas;
+            })}
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <p className="nota">Por 1.000 habitantes de 18 y más años de cada nacionalidad, población residente a 1 de julio (INE).
+        En el total, la tasa bruta y la ajustada coinciden: es la propia población de referencia.
+        {cambios.length > 0 && <> * Año con cambio en la serie: {cambios.map((r) => `${r.desde}, ${r.texto_fuente}`).join(" · ")}</>}</p>
+      <Plegable resumen="Cómo se calcula">
+        <ul><li>{aj.metodo}</li>
+          <li>Personas condenadas por sexo, 9 tramos de edad y nacionalidad: tabla {aj.tabla}. Nacionalidad extranjera: {aj.extranjera}.</li>
+          <li>Población por sexo, edad y nacionalidad a 1 de julio: tabla {aj.tabla_poblacion}, agrupada en los mismos tramos.</li>
+          <li>Comprobado: la tasa bruta de 2025 reproduce la publicada por el INE (7,4 total; 6,1 española; 15,3 extranjera).</li>
+          <li>Solo para España: no hay población por comunidad, edad y nacionalidad a la vez (decisión D4).</li></ul>
+      </Plegable>
+      <p className="fuente">Cálculo propio con datos del {aj.fuente}: <a href={aj.url}>tabla {aj.tabla}</a> y <a href={aj.url_poblacion}>tabla {aj.tabla_poblacion}</a> · definitivo · descarga del {aj.fecha_captura.split("-").reverse().join("/")}</p>
+      <button className="boton" onClick={csv}>Descargar CSV (con método y fuente)</button>
+    </section>);
 }

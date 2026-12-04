@@ -50,6 +50,18 @@ describe("detenciones e investigados de 14 a 17 años (03003)", () => {
   });
 });
 
+describe("tasa de condenados ajustada por edad y sexo (D5, España)", () => {
+  const aj = leer("ajuste_edad_sexo.json");
+  const f = (a: number, n: string) => aj.filas.find((x: [number, string]) => x[0] === a && x[1] === n);
+  it("la bruta de 2025 reproduce al INE (7,4 / 6,1 / 15,3) y los casos coinciden con 25704", () => {
+    expect(["Total", "Española", "Extranjera"].map((n) => r1(f(2025, n)[4]))).toEqual([7.4, 6.1, 15.3]);
+    expect(["Total", "Española", "Extranjera"].map((n) => f(2025, n)[2])).toEqual([306237, 214875, 91362]);
+  });
+  it("en el total la ajustada es igual a la bruta (es la población estándar), todos los años", () => {
+    for (const x of aj.filas.filter((y: [number, string]) => y[1] === "Total")) expect(x[5]).toBeCloseTo(x[4], 10);
+  });
+});
+
 describe("Balance trimestral (provisional, D1)", () => {
   const obs = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "src", "data", "observaciones", "balance.json"), "utf-8"));
   const total = (b: { filas: [string, string, number, number, number][] }, ter: string, cat = "T") => b.filas.find((f) => f[0] === ter && f[1] === cat)!;
