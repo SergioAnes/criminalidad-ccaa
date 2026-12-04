@@ -221,6 +221,11 @@ def main() -> None:
     (SALIDA / "balance.json").write_text(json.dumps(ult, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     balance_indice = {k: ult[k] for k in ("trimestre", "etiqueta", "meses", "anio", "fecha_captura")}
 
+    # D5: tasa ajustada por edad y sexo (solo España), cargada a demanda por el panel de condenas.
+    aj = dict(ine["ajuste_edad_sexo"])
+    aj["fuente"] = ine["fuente"]
+    (SALIDA / "ajuste_edad_sexo.json").write_text(json.dumps(aj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
     territorios = [{"cod": c, "nombre": n} for c, (n, _) in TERRITORIOS.items()]
     mapa_ids = {t["ine"]: t["id"] for t in json.loads((DATOS / "territorios.json").read_text(encoding="utf-8"))}
     for t in territorios:
