@@ -243,7 +243,7 @@ export function App() {
   };
   const tarjetas = <><Tarjetas {...{ ind, anio, base, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer, onTer }} />
     <Lectura {...{ ind, anio, base, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer }} /></>;
-  const evolucion = <Evolucion {...{ ind, anios, val, medida, terNombre, ter: e.ter, ruptAll: indice.rupturas, dim, tramo: ficha ? null : [desde ?? anio, anio] as [number, number] }} />;
+  const evolucion = <Evolucion {...{ ind, anios, val, medida, terNombre, ter: e.ter, ruptAll: indice.rupturas, dim, dimEtiqueta, tramo: ficha ? null : [desde ?? anio, anio] as [number, number] }} />;
   const cambioProps = desde == null ? null : { desde, cambio, inc: incCambio };
 
   return (
@@ -330,8 +330,8 @@ export function App() {
                   {["Comparación", "Evolución", "Tabla"].map((vista) => <button key={vista} aria-pressed={detalle === vista}
                     onClick={() => setDetalle(vista)}>{vista}</button>)}
                 </div>
-                {detalle === "Comparación" && (cambioProps ? <RankingCambio {...{ ind, anio, medida, terNombre, sel: e.ter, onSel: onTer, ...cambioProps }} />
-                  : <Ranking {...{ ind, anio, val, n, medida, terNombre, sel: e.ter, onSel: onTer, notasTer, medidas }} />)}
+                {detalle === "Comparación" && (cambioProps ? <RankingCambio {...{ ind, anio, medida, terNombre, sel: e.ter, onSel: onTer, dimEtiqueta, ...cambioProps }} />
+                  : <Ranking {...{ ind, anio, val, n, medida, terNombre, sel: e.ter, onSel: onTer, notasTer, medidas, dimEtiqueta }} />)}
                 {detalle === "Evolución" && evolucion}
                 {detalle === "Tabla" && <Tabla {...{ ind, anio, base, s, rup, terNombre, dimEtiqueta, medidas }} />}
               </div>
@@ -514,13 +514,17 @@ function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta, nota
     </section>);
 }
 
-function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel, notasTer, medidas }: P & {
+/** Prefijo con la tipología o categoría elegida para los títulos de los gráficos (nada si es el total). */
+const conDim = (dimEtiqueta: string, texto: string) => !dimEtiqueta || /^total/i.test(dimEtiqueta) ? texto
+  : `${dimEtiqueta.trim()} · ${texto.charAt(0).toLocaleLowerCase("es")}${texto.slice(1)}`;
+
+function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel, notasTer, medidas, dimEtiqueta }: P & { dimEtiqueta: string;
   sel: string; onSel: (t: string) => void; notasTer: (t: string) => Ruptura[]; medidas: Medida[] }) {
   const filas = [...CCAA17, "18", "19"].map((t) => ({ t, v: val(t, anio), inc: notasTer(t) }));
   const esp = val(ESPANA, anio);
   if (filas.every((f) => f.v == null)) {
     const otras = medidas.filter((m) => m !== medida).map((m) => m === "valor" ? "«Número»" : m === "tasa" ? "«Por 1.000 hab.»" : "«% del total»");
-    return (<section className="panel"><h3>Comparación entre comunidades · {anio}</h3>
+    return (<section className="panel"><h3>{conDim(dimEtiqueta, `Comparación entre comunidades · ${anio}`)}</h3>
       <p>{esp != null ? <>Este dato solo existe para el conjunto de España ({formato(esp, medida)}): la fuente no permite calcularlo por comunidad.</>
         : "Sin valores por comunidad para esta selección."}{otras.length > 0 && <> Para comparar comunidades, elige {otras.join(" o ")}.</>}</p></section>);
   }
@@ -533,7 +537,7 @@ function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel, notasTer, m
   else filas.sort((a, b) => terNombre(a.t).localeCompare(terNombre(b.t), "es"));
   const max = Math.max(...filas.map((f) => f.v ?? 0), esp ?? 0) || 1;
   return (
-    <section className="panel"><h3>{alfabetico ? "Por comunidad (orden alfabético, sin puestos)" : "Comparación entre comunidades"} · {anio}</h3>
+    <section className="panel"><h3>{conDim(dimEtiqueta, `${alfabetico ? "Por comunidad (orden alfabético, sin puestos)" : "Comparación entre comunidades"} · ${anio}`)}</h3>
       {medida === "valor" && !ind.sin_ranking && <p className="nota">Recuentos: dependen sobre todo del tamaño de cada comunidad. Para comparar, elige «Por 1.000 hab.» o «% del total» si el dato lo ofrece.</p>}
       <ol className="ranking">
         {filas.map(({ t, v, inc }) => (
@@ -602,11 +606,11 @@ function MapaCambio({ ind, anio, desde, medida, terNombre, cambio, inc, sel, onS
     </section>);
 }
 
-function RankingCambio({ ind, anio, desde, medida, terNombre, cambio, inc, sel, onSel }: PropsCambio) {
+function RankingCambio({ ind, anio, desde, medida, terNombre, cambio, inc, sel, onSel, dimEtiqueta }: PropsCambio & { dimEtiqueta: string }) {
   const filas = [...CCAA17, "18", "19"].map((t) => ({ t, c: cambio(t), inc: inc(t) }));
   const esp = cambio(ESPANA);
   if (filas.every((f) => f.c.valor == null) && esp.valor == null && filas.every((f) => f.c.motivo === "Sin dato")) return (
-    <section className="panel"><h3>Cambio {desde}–{anio}</h3><p>Sin valores por comunidad para esta selección.</p></section>);
+    <section className="panel"><h3>{conDim(dimEtiqueta, `Cambio ${desde}–${anio}`)}</h3><p>Sin valores por comunidad para esta selección.</p></section>);
   if (ind.sin_ranking) filas.sort((a, b) => terNombre(a.t).localeCompare(terNombre(b.t), "es"));
   else filas.sort((a, b) => (Number(a.inc.length > 0) - Number(b.inc.length > 0)) || (Number(a.c.valor == null) - Number(b.c.valor == null)) || ((b.c.valor ?? 0) - (a.c.valor ?? 0)));
   const vs = [...filas.map((f) => f.c.valor), esp.valor].filter((v): v is number => v != null);
@@ -615,7 +619,7 @@ function RankingCambio({ ind, anio, desde, medida, terNombre, cambio, inc, sel, 
   const pequenos = filas.filter((f) => f.c.valor != null && f.c.pequeno);
   const incompletas = filas.filter((f) => f.inc.length);
   return (
-    <section className="panel"><h3>Cambio {queCambia(ind, medida)}, {desde}–{anio}{ind.sin_ranking ? " (orden alfabético, sin puestos)" : ""}</h3>
+    <section className="panel"><h3>{conDim(dimEtiqueta, `Cambio ${queCambia(ind, medida)}, ${desde}–${anio}${ind.sin_ranking ? " (orden alfabético, sin puestos)" : ""}`)}</h3>
       <ol className="ranking cambio">
         {filas.map(({ t, c, inc: i }) => (
           <li key={t} className={(sel === t ? "sel " : "") + (t === "18" || t === "19" ? "aparte " : "") + (i.length ? "incompleta" : "")}><button aria-pressed={sel === t} onClick={() => onSel(t)}>
@@ -698,7 +702,7 @@ function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, tit
   </>;
 }
 
-function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tramo }: Omit<P, "anio" | "n"> & { anios: number[]; ter: string; ruptAll: Ruptura[]; dim: string; tramo?: [number, number] | null }) {
+function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tramo, dimEtiqueta }: Omit<P, "anio" | "n"> & { anios: number[]; ter: string; ruptAll: Ruptura[]; dim: string; tramo?: [number, number] | null; dimEtiqueta: string }) {
   const rupt = (ts: string[]) => [...new Map(ts.flatMap((t) => rupturasEntre(ruptAll, ind.tablas_rupturas, ind.universo, t, dim, anios[0] - 1, anios[anios.length - 1])).map((r) => [r.id, r])).values()];
   // Con número, España y una comunidad no caben en la misma escala (nunca dos ejes en un gráfico). Se dibujan juntas como
   // índice: cada serie dividida por su cifra de un mismo año (= 100). Es un cambio de escala de cada línea: las rupturas
@@ -721,7 +725,7 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tram
     etiqueta: (t: string, a: number) => `${terNombre(t)} ${a}: ${formato(val(t, a), "valor")} ${unidadBreve(ind, "valor")} (índice ${fmtIdx.format(valIdx(t, a) ?? 0)})`,
   };
   return (
-    <section className="panel"><h3>Evolución {anios[0]}–{anios[anios.length - 1]}</h3>
+    <section className="panel"><h3>{conDim(dimEtiqueta, `Evolución ${anios[0]}–${anios[anios.length - 1]}`)}</h3>
       <p className="sub">{ind.nombre} · {baseIdx != null ? `índice (${baseIdx} = 100)` : medida === "pct" ? ind.pct : unidadBreve(ind, medida)}</p>
       {baseIdx != null && <p className="nota">Con números, {terNombre(ter)} y España no caben en la misma escala. Por eso cada línea se muestra como
         índice: 100 es su propia cifra de {baseIdx}; 120 significa un 20 % más que ese año y 80, un 20 % menos. Así se compara cómo evoluciona
