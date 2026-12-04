@@ -12,7 +12,13 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://criminalidad-ccaa.vercel.app"),
   title: "Criminalidad por comunidades",
   description: descripcion,
-  openGraph: { title: "Criminalidad por comunidades: datos oficiales", description: descripcion, url: "/", siteName: "Criminalidad por comunidades", locale: "es_ES", type: "website" },
+  // Vista previa al compartir el enlace. Imagen: public/og.png (1200x630), generada por scripts/generar_og.py con los datos.
+  openGraph: {
+    title: "Criminalidad por comunidades: datos oficiales", description: descripcion, url: "/", siteName: "Criminalidad por comunidades",
+    locale: "es_ES", type: "website",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Mapa de España con las infracciones penales registradas por 1.000 habitantes en cada comunidad" }],
+  },
+  twitter: { card: "summary_large_image", title: "Criminalidad por comunidades: datos oficiales", description: descripcion, images: ["/og.png"] },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
