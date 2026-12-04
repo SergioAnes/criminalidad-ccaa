@@ -53,7 +53,7 @@ indicador, cargado a demanda) → `npm run build`.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - La portada rediseñada y el detalle territorial de un indicador están publicados en main (`03494d8`).
 - Seguimiento por bloques:
-  1. Hecho: tests (`npx.cmd vitest run`, 22): rupturas, variación, cifras publicadas INE e Interior, coherencia.
+  1. Hecho: tests (`npx.cmd vitest run`, 25): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
