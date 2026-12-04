@@ -110,6 +110,9 @@ select { min-width: 0; max-width: 100%; padding: 7px 9px; border-radius: 8px; bo
 .ranking li.sel button, .ranking button:hover { background: var(--accent-soft); }
 .ranking li.sel button { font-weight: 600; }
 .ranking li.aparte { color: var(--muted); }
+.ranking li.incompleta { color: var(--muted); }
+.ranking li.incompleta .r-barra i, i.rayado { background: repeating-linear-gradient(45deg, var(--muted) 0 2px, var(--surface-2) 2px 6px); }
+i.rayado { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
 .r-barra { position: relative; height: 12px; background: var(--surface-2); border-radius: 4px; }
 .r-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s1); border-radius: 4px; }
 .r-barra b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); }

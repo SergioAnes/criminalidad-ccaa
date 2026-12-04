@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rupturas from "../src/data/rupturas.json";
-import { calidad, formatoVar, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
+import { calidad, coberturaIncompleta, formatoVar, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
 
 const R = rupturas as Ruptura[];
 const DET = ["03001"];
@@ -49,8 +49,62 @@ describe("rupturas de serie", () => {
   it("las rupturas de Interior no afectan al INE", () => {
     expect(rupturasEntre(R, ["25704"], "INE", "16", "Total", 2024, 2025).some((r) => r.fuente === "Interior")).toBe(false);
   });
-  it("cada ruptura tiene texto literal de la fuente", () => {
+  it("cada ruptura tiene texto literal de la fuente; las observadas, además, el efecto en cifras", () => {
     for (const r of R) expect(r.texto_fuente.length).toBeGreaterThan(20);
+    for (const r of R.filter((x) => x.origen === "observado")) expect(r.efecto_observado?.length ?? 0).toBeGreaterThan(20);
+  });
+  it("Mossos 2020 en hechos conocidos: solo los robos que cita la nota (y sus grupos), no los hurtos", () => {
+    const ids = (dim: string) => rupturasEntre(R, ["01001"], "Interior", "09", dim, 2019, 2020).map((r) => r.id);
+    expect(ids("5.3.1")).toContain("mossos-2020-hechos");
+    expect(ids("T")).toContain("mossos-2020-hechos");
+    expect(ids("5.1")).not.toContain("mossos-2020-hechos");
+    expect(ids("5.1")).not.toContain("mossos-2020");
+    expect(variacion(192053, 110685, rupturasEntre(R, ["01001"], "Interior", "09", "5.1", 2019, 2020)).valor).not.toBeNull();
+  });
+  it("hueco de 2020 en robos en vehículos de Cataluña: no comparable ni con 2019 ni con 2021", () => {
+    for (const [a, b] of [[2019, 2020], [2020, 2021]]) {
+      expect(variacion(1, 2, rupturasEntre(R, ["01001"], "Interior", "09", "5.2.1", a, b)).valor).toBeNull();
+    }
+    expect(variacion(1, 2, rupturasEntre(R, ["01001"], "Interior", "09", "5.2.1", 2021, 2022)).valor).not.toBeNull();
+  });
+  it("reforma penal 2015 en «otros contra las personas»: bloquea 2014→2015 y 2015→2016, no el total", () => {
+    const id = "reforma-penal-2015-tipologias";
+    expect(rupturasEntre(R, ["01001"], "Interior", "13", "1.4", 2015, 2016).some((r) => r.id === id)).toBe(true);
+    expect(rupturasEntre(R, ["01001"], "Interior", "13", "1.4", 2016, 2017).some((r) => r.id === id)).toBe(false);
+    expect(rupturasEntre(R, ["01001"], "Interior", "13", "T", 2014, 2015).some((r) => r.id === id)).toBe(false);
+    expect(rupturasEntre(R, ["01001"], "Interior", "13", "1", 2014, 2015).some((r) => r.id === id)).toBe(false);
+  });
+  it("detenciones 2010→2011: no comparable salvo en Cataluña y País Vasco", () => {
+    expect(variacion(1, 2, rupturasEntre(R, ["03001"], "Interior", "01", "T", 2010, 2011)).valor).toBeNull();
+    expect(variacion(1, 2, rupturasEntre(R, ["03001"], "Interior", "09", "T", 2010, 2011)).valor).not.toBeNull();
+  });
+});
+
+describe("cobertura incompleta entre comunidades", () => {
+  const ids = (t: string[], ter: string, dim: string, a: number) => coberturaIncompleta(R, t, "Interior", ter, dim, a).map((r) => r.id);
+  it("Cataluña sin Mossos en detenciones hasta 2019; País Vasco sin Ertzaintza (investigados) hasta 2024", () => {
+    expect(ids(["03001"], "09", "T", 2019)).toContain("mossos-2020");
+    expect(ids(["03001"], "09", "T", 2020)).not.toContain("mossos-2020");
+    expect(ids(["03001"], "16", "T", 2024)).toContain("ertzaintza-investigados-2025");
+    expect(ids(["03001"], "16", "T", 2025)).toHaveLength(0);
+    expect(ids(["03001"], "13", "T", 2019)).toHaveLength(0);
+  });
+  it("esclarecidos del País Vasco: siempre incompleto (sin Ertzaintza)", () => {
+    expect(ids(["02001"], "16", "T", 2025)).toContain("esclarecidos-sin-ertzaintza");
+  });
+  it("hueco de vehículos: solo 2020", () => {
+    expect(ids(["01001"], "09", "5.2.1", 2020)).toContain("cataluna-vehiculos-2020");
+    expect(ids(["01001"], "09", "5.2.1", 2021)).not.toContain("cataluna-vehiculos-2020");
+    expect(ids(["01001"], "09", "5.1", 2020)).toHaveLength(0);
+  });
+  it("robos en vehículos del País Vasco: no comparables con otras comunidades en ningún año; su grupo y el total sí", () => {
+    expect(ids(["01001"], "16", "5.2.1", 2012)).toContain("pais-vasco-vehiculos");
+    expect(ids(["01001"], "16", "5.2", 2025)).toHaveLength(0);
+    expect(ids(["01001"], "16", "T", 2025)).toHaveLength(0);
+    expect(variacion(1, 2, rupturasEntre(R, ["01001"], "Interior", "16", "5.2.1", 2024, 2025)).valor).not.toBeNull();
+  });
+  it("las reformas legales no hacen incompleta a ninguna comunidad", () => {
+    expect(ids(["01001"], "13", "1.4", 2014)).toHaveLength(0);
   });
 });
 
