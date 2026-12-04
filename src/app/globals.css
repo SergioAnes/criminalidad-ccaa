@@ -167,3 +167,9 @@ tr.sel td { font-weight: 600; }
 .glosario dd { margin: 0; }
 @media (max-width: 600px) { .glosario { grid-template-columns: 1fr; } .glosario dd { margin-bottom: 6px; } }
 .lectura { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); line-height: 1.5; font-size: .92rem; }
+details.mini { display: inline; }
+details.mini summary { display: inline; cursor: pointer; color: var(--accent); font-weight: 600; }
+details.mini[open] { display: block; margin-top: 4px; }
+details.t-aviso summary { cursor: pointer; font-weight: 600; }
+details.t-aviso[open] summary { margin-bottom: 4px; }
+.controles + .tarjetas { margin-top: 16px; }

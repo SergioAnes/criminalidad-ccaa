@@ -86,6 +86,9 @@ indicador, cargado a demanda) → `npm run build`.
      calculados desde los JSON (ninguna cifra a mano) y glosario; frase «Cómo se lee» junto al dato. Ejes con valores
      redondos (`ejeRedondo`), avisos del territorio abiertos, gráfico bruta/ajustada, nombres cortos en los botones
      (`CORTOS`). El % de esclarecimiento se descartó (NOTES.md 2.4.1).
+  7. Textos (4/12/2026): pestaña del Balance con su periodo («2026 hasta junio (provisional)») y aviso si el Balance
+     tiene más de 120 días; notas técnicas plegadas (detalles del denominador, definición oficial, cambios de serie,
+     avisos de las tarjetas); fuente sin fecha en las tarjetas de «Tu comunidad» (la fecha va una vez arriba).
   6. `public/og.png` (1200x630, vista previa al compartir): `python scripts/generar_og.py` la rehace con el mapa de
      infracciones por 1.000 habitantes del último año (mismos tramos que la web; necesita Chrome). Rehacerla tras
      actualizar datos. Vigilante de fuentes: aparcado.
