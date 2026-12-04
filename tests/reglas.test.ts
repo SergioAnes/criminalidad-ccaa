@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rupturas from "../src/data/rupturas.json";
-import { calidad, coberturaIncompleta, ejeRedondo, formatoVar, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
+import { calidad, cambioEntre, coberturaIncompleta, ejeRedondo, formatoCambio, formatoVar, primerAnioComparable, umbralCambio, rupturasEntre, variacion, variacionBalance, type Ruptura } from "../src/lib/reglas";
 
 const R = rupturas as Ruptura[];
 const DET = ["03001"];
@@ -144,5 +144,32 @@ describe("variación del Balance trimestral", () => {
     const v = variacionBalance(0, 3, 100, []);
     expect(v.valor).toBeNull();
     expect(v.motivo).toMatch(/base cero/);
+  });
+});
+
+describe("comparar dos años", () => {
+  it("primer año comparable: hechos de España, 2021 (Mossos desde 2020 y hueco de 2020 en robos en vehículos)", () => {
+    expect(primerAnioComparable(R, ["01001"], "Interior", "00", "T", 2010, 2025)).toBe(2021);
+  });
+  it("detenciones de España en 2025 no se comparan con ningún año anterior (Ertzaintza)", () => {
+    expect(primerAnioComparable(R, DET, "Interior", "00", "T", 2010, 2025)).toBeNull();
+    expect(primerAnioComparable(R, DET, "Interior", "13", "T", 2010, 2025)).toBe(2011);
+  });
+  it("cruzar una ruptura bloquea el cambio aunque los extremos estén lejos", () => {
+    const rs = rupturasEntre(R, DET, "Interior", "13", "T", 2010, 2024);
+    expect(cambioEntre(100, 120, "tasa", rs).valor).toBeNull();
+  });
+  it("en «% del total» el cambio va en puntos, no en %", () => {
+    expect(cambioEntre(10, 12.5, "pct", []).valor).toBe(2.5);
+    expect(formatoCambio(2.46, "pct")).toBe("+2,5 p.");
+    expect(formatoCambio(-0.04, "pct")).toBe("0,0 p.");
+    expect(formatoCambio(12.34, "tasa")).toBe("+12,3 %");
+  });
+  it("umbral redondo de los colores: el valor redondo más cercano a la mediana del cambio absoluto", () => {
+    expect(umbralCambio([-3, 4, 12, -30, 1])).toBe(4);
+    expect(umbralCambio([0.3, -0.2, 0.4])).toBe(0.3);
+    expect(umbralCambio([36.4, 34.4, 29.3, 28.8, 27.7, 8, 7])).toBe(30); // todas suben: aun así, dos tonos
+    expect(umbralCambio([0, 0, 1])).toBe(1);
+    expect(umbralCambio([])).toBe(1);
   });
 });

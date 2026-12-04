@@ -105,3 +105,34 @@ export function ejeRedondo(maximo: number): { tope: number; marcas: number[] } {
 }
 const fmtEje = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
 export const formatoEje = (v: number, medida: "valor" | "tasa" | "pct") => fmtEje.format(v) + (medida === "pct" ? " %" : "");
+
+/** Cambio entre dos años de la medida elegida: en % para el número y la tasa; en puntos para el «% del total»
+ *  (una variación en % de un porcentaje confunde). Nunca se calcula si entre ambos años hay una ruptura no comparable. */
+export function cambioEntre(v1: number | null | undefined, v2: number | null | undefined, medida: "valor" | "tasa" | "pct", rupturas: Ruptura[]) {
+  const v = variacion(v1, v2, rupturas);
+  if (medida !== "pct" || v.motivo?.startsWith("No comparable") || v1 == null || v2 == null) return v;
+  return { valor: v2 - v1, motivo: null, avisos: v.avisos };
+}
+const fmtSigno1 = (v: number, suf: string) => { const r = Math.round(v * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + fmt1.format(Math.abs(r)) + suf; };
+export const formatoCambio = (v: number | null, medida: "valor" | "tasa" | "pct") => v == null ? "—" : medida === "pct" ? fmtSigno1(v, " p.") : formatoVar(v);
+
+/** Primer año desde el que el dato del territorio se puede comparar con `hasta` (sin ruptura no comparable entre medias);
+ *  null si ninguno. */
+export function primerAnioComparable(rs: Ruptura[], tablas: string[], universo: string, ter: string, dim: string, desde: number, hasta: number) {
+  for (let a = desde; a < hasta; a++) {
+    if (!rupturasEntre(rs, tablas, universo, ter, dim, a, hasta).some((r) => r.comparable_con_anteriores === false)) return a;
+  }
+  return null;
+}
+
+/** Umbral redondo para los colores del mapa de cambios: el valor de 1; 1,5; 2; 2,5; 3; 4; 5; 6; 7,5 × 10^k más cercano
+ *  a la mediana de los cambios en valor absoluto. Así, más o menos la mitad de las comunidades caen en el tono claro
+ *  y la otra mitad en el oscuro (aunque todas cambien en el mismo sentido). */
+export function umbralCambio(cambios: number[]): number {
+  const abs = cambios.map(Math.abs).sort((a, b) => a - b);
+  const med = abs.length ? abs[Math.floor((abs.length - 1) / 2)] : 0;
+  if (!(med > 0)) return 1;
+  const k = Math.floor(Math.log10(med));
+  const cands = [k - 1, k, k + 1].flatMap((e) => [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5].map((m) => Number((m * 10 ** e).toPrecision(6))));
+  return cands.reduce((m, c) => Math.abs(Math.log(c / med)) < Math.abs(Math.log(m / med)) ? c : m);
+}
