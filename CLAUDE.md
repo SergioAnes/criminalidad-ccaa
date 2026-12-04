@@ -58,7 +58,7 @@ indicador, cargado a demanda) → `npm run build`.
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
      se muestra «no calculable». Sin tasas ni mezcla con los datos anuales.
-  3. Terminado en la rama `fichas-indicadores-comunidades`, pendiente del «sí» del propietario para publicar.
+  3. Fichas y resumen territorial aprobados para producción el 4/12/2026 (implementación `4754bf1`).
      Los diez indicadores anuales tienen definición oficial resumida con enlace al PDF, alcance y límites.
      `python scripts/descargar.py metodologia` archiva seis documentos oficiales con su huella en el manifest.
      `preparar_web.py` requiere esos originales y genera también `public/datos/resumen.json` desde los totales
