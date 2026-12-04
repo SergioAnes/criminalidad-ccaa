@@ -55,9 +55,6 @@ function leerHash(): Partial<Estado> {
   return e;
 }
 
-function Plegable({ resumen, children }: { resumen: string; children: React.ReactNode }) {
-  return (<details className="plegable"><summary>{resumen}</summary><div className="plegable-cuerpo">{children}</div></details>);
-}
 
 function FuenteDato({ ind }: { ind: Indicador }) {
   const tablas = ind.tabla.split(" − ");
@@ -200,7 +197,8 @@ export function App() {
   const medidaTxt = { valor: ind.unidad, tasa: ind.tasa ?? "", pct: ind.pct ?? "" }[medida];
   const enlace = (vista: string) => `#${vista}?${new URLSearchParams({ dato: ind.id, dim, anio: String(anio), medida, ccaa: e.ter })}`;
   const onTer = (ter: string) => set({ ter });
-  const tarjetas = <Tarjetas {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer, onTer }} />;
+  const tarjetas = <><Tarjetas {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer, onTer }} />
+    <Lectura {...{ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter: e.ter, notasTer }} /></>;
   const evolucion = <Evolucion {...{ ind, anios, val, medida, terNombre, ter: e.ter, ruptAll: indice.rupturas, dim }} />;
 
   return (
@@ -302,6 +300,33 @@ export function App() {
 
 type P = { ind: Indicador; anio: number; val: (t: string, a: number) => number | null; n: (t: string, a: number) => number | null;
   medida: Medida; terNombre: (c: string) => string };
+
+/** Frase de lectura del dato elegido, construida solo con las cifras mostradas (sin causas ni valoraciones). */
+function Lectura({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter, notasTer }: P & {
+  rup: (t: string, a: number, b: number) => Ruptura[]; dimEtiqueta: string; ter: string; notasTer: (t: string) => Ruptura[] }) {
+  const v = val(ter, anio), ve = val(ESPANA, anio);
+  if (v == null) return null;
+  const nombre = terNombre(ter);
+  const cifra = (x: number | null) => medida === "valor" ? `${formato(x, "valor")} ${unidadBreve(ind, medida)}`
+    : medida === "tasa" ? `${formato(x, "tasa")} ${ind.nombre.toLocaleLowerCase("es")} ${unidadBreve(ind, medida)}` : `el ${formato(x, "pct")} ${unidadBreve(ind, medida)}`;
+  const variacionTxt = (() => {
+    if (anio <= ind.periodos[0]) return "";
+    const x = variacion(val(ter, anio - 1), v, rup(ter, anio - 1, anio));
+    if (x.valor == null) return x.motivo?.startsWith("No comparable") ? ` No se compara con ${anio - 1}: la fuente cambió su cobertura entre ambos años.` : "";
+    if (medida === "pct") {
+      const d = v - val(ter, anio - 1)!;
+      return ` Respecto a ${anio - 1}, ${Math.abs(d) < 0.05 ? "se mantiene" : `${d > 0 ? "sube" : "baja"} ${formato(Math.abs(d), "pct").replace(" %", "")} puntos`}.`;
+    }
+    const r = Math.round(x.valor * 10) / 10;
+    return ` Respecto a ${anio - 1}, ${r === 0 ? "se mantiene" : `${r > 0 ? "sube" : "baja"} un ${formatoVar(Math.abs(r)).replace("+", "")}`}.`;
+  })();
+  const comparaEspana = ter !== ESPANA && ve != null && medida !== "valor" && !notasTer(ter).length
+    ? ` En el conjunto de España: ${medida === "pct" ? formato(ve, "pct") : formato(ve, "tasa")}.` : "";
+  const incompleta = ter !== ESPANA && notasTer(ter).length ? ` Ese año su dato no es comparable con el de otras comunidades.` : "";
+  const pequeno = calidad(n(ter, anio)) !== "ok" ? " Recuento pequeño: la cifra puede variar mucho de un año a otro." : "";
+  return (<p className="lectura"><strong>Cómo se lee:</strong> {nombre}, {anio}: {cifra(v)}
+    {dimEtiqueta && !/^total/i.test(dimEtiqueta) ? ` (${dimEtiqueta.toLocaleLowerCase("es")})` : ""}.{comparaEspana}{variacionTxt}{incompleta}{pequeno}</p>);
+}
 
 function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter, notasTer, onTer }: P & {
   rup: (t: string, a: number, b: number) => Ruptura[]; dimEtiqueta: string; ter: string;
@@ -477,13 +502,80 @@ function Tabla({ ind, anio, s, rup, terNombre, dimEtiqueta, medidas }: { ind: In
     </section>);
 }
 
+function Plegable({ resumen, children, abierto }: { resumen: string; children: React.ReactNode; abierto?: boolean }) {
+  return (<details className="plegable" open={abierto}><summary>{resumen}</summary><div className="plegable-cuerpo">{children}</div></details>);
+}
+
+type Ejemplos = { hechos: Series; det: Series; ext: Series; aj: { filas: [number, string, number, number, number, number][] } };
+
+/** Ejemplos de lectura con cifras de los mismos JSON que usa la web (nunca escritas a mano). */
+function EjemplosLectura({ indice, terNombre }: { indice: Indice; terNombre: (c: string) => string }) {
+  const [d, setD] = useState<Ejemplos | null>(null);
+  useEffect(() => {
+    const j = (f: string) => fetch(`/datos/${f}.json`).then((r) => r.json());
+    Promise.all([j("hechos"), j("detenciones"), j("det_extranjeros"), j("ajuste_edad_sexo")])
+      .then(([hechos, det, ext, aj]) => setD({ hechos, det, ext, aj }));
+  }, []);
+  if (!d) return <p className="cargando">Cargando ejemplos…</p>;
+  const ultimo = (id: string) => indice.indicadores.find((i) => i.id === id)!.periodos[1];
+  const a = ultimo("hechos"), CAT = "09";
+  const tasa = (t: string) => d.hechos.T?.[t]?.[String(a)]?.[1] ?? null;
+  const ad = ultimo("det_extranjeros");
+  const pctExt = d.ext.T?.[ESPANA]?.[String(ad)]?.[2] ?? null;
+  const det = (y: number) => d.det.T?.[CAT]?.[String(y)]?.[0] ?? null;
+  const ac = Math.max(...d.aj.filas.map((f) => f[0]));
+  const aj = (nac: string) => d.aj.filas.find((f) => f[0] === ac && f[1].startsWith(nac));
+  const ext = aj("Extranjera"), esp = aj("Espa");
+  const t = tasa(CAT);
+  return (<ol className="ejemplos">
+    <li><strong>Una tasa.</strong> En {a}, {terNombre(CAT)} registró {formato(t, "tasa")} infracciones penales por cada 1.000 habitantes
+      (España: {formato(tasa(ESPANA), "tasa")}). Significa que la policía conoció unas {t != null ? Math.round(t) : "—"} infracciones por
+      cada 1.000 residentes. <em>No</em> significa que {t != null ? Math.round(t) : "—"} de cada 1.000 personas sufrieran un delito: una persona
+      puede sufrir varios, una infracción puede afectar a una empresa, y se cuentan también los hechos que afectan a no residentes,
+      mientras que la población de referencia solo incluye a los residentes.</li>
+    <li><strong>Un porcentaje de detenciones.</strong> En {ad}, el {formato(pctExt, "pct")} de las detenciones e investigaciones registradas en
+      España correspondió a personas de nacionalidad extranjera. Es un porcentaje de actuaciones policiales, no de personas: una
+      misma persona puede contar varias veces, e incluye a personas de paso que no residen en España. Por eso no se compara con
+      el porcentaje de población extranjera residente.</li>
+    <li><strong>Una tasa de condenas ajustada.</strong> En {ac}, la tasa de personas condenadas fue de {formato(ext?.[4], "tasa")} por 1.000
+      habitantes adultos de nacionalidad extranjera y de {formato(esp?.[4], "tasa")} en la española. Si la población extranjera tuviera la
+      misma estructura de edad y sexo que el conjunto de la población adulta, su tasa sería de {formato(ext?.[5], "tasa")} (española:
+      {" "}{formato(esp?.[5], "tasa")}). La diferencia que queda no indica causas: el ajuste solo tiene en cuenta la edad y el sexo.</li>
+    <li><strong>Un cambio en la serie.</strong> {terNombre(CAT)} pasó de {formato(det(2019), "valor")} detenciones e investigaciones en 2019 a
+      {" "}{formato(det(2020), "valor")} en 2020. La web no calcula esa variación: desde 2020 la estadística incluye los datos de los Mossos
+      d&apos;Esquadra, que antes no se contaban. El salto refleja ese cambio en la fuente, no un cambio en la realidad que
+      se pueda medir con estos datos.</li>
+  </ol>);
+}
+
 function Metodo({ indice }: { indice: Indice }) {
-  return (<main className="metodo"><div className="intro"><h1>Cómo leer los datos</h1></div>
-    <Plegable resumen="Tres universos que no se suman ni se comparan entre sí">
+  const terNombre = (c: string) => indice.territorios.find((t) => t.cod === c)?.nombre ?? c;
+  return (<main className="metodo"><div className="intro"><h1>Cómo leer los datos</h1>
+    <p>Esta web reúne estadísticas oficiales del Ministerio del Interior y del INE por comunidad autónoma. Cada cifra indica su
+      fuente, su fecha de descarga y su estado (provisional, consolidado o definitivo). La web describe los datos; no explica
+      por qué suben o bajan.</p></div>
+    <section className="panel claves"><h2>Antes de comparar, cuatro claves</h2>
+      <ol><li><strong>Registrado no es lo mismo que ocurrido.</strong> Interior cuenta lo que llega a la policía; muchos delitos no se denuncian.</li>
+        <li><strong>Hay tres estadísticas distintas</strong> (registros, detenciones y condenas) que no se suman ni se restan entre sí.</li>
+        <li><strong>Las series tienen cambios.</strong> Cuando la fuente amplía su cobertura o cambia una ley, la web lo marca y no calcula la variación.</li>
+        <li><strong>Las comunidades no siempre son comparables.</strong> Si a una comunidad le falta un cuerpo policial en un año, aparece rayada y sin puesto.</li></ol></section>
+    <Plegable resumen="Ejemplos: cómo leer cada tipo de cifra" abierto><EjemplosLectura indice={indice} terNombre={terNombre} /></Plegable>
+    <Plegable resumen="Glosario">
+      <dl className="glosario">
+        <dt>Hecho conocido</dt><dd>Infracción penal que llega a conocimiento de la policía por denuncia o por actuación de los propios agentes.</dd>
+        <dt>Hecho esclarecido</dt><dd>Hecho conocido que Interior da por esclarecido por detención en flagrancia, identificación del autor, confesión verificada o pruebas sólidas; incluye también investigaciones que descartan que hubiera infracción. No equivale a una condena.</dd>
+        <dt>Detención</dt><dd>Actuación policial que priva de libertad a una persona y la pone a disposición judicial.</dd>
+        <dt>Investigado</dt><dd>Persona a la que se atribuye participación en un hecho sin privarla de libertad. Detenciones e investigados son actuaciones, no personas distintas, y no presuponen culpabilidad.</dd>
+        <dt>Persona condenada</dt><dd>Persona con sentencia firme inscrita durante el año (INE). El delito puede ser de años anteriores, y el territorio es el del órgano judicial que dicta sentencia, no el de residencia.</dd>
+        <dt>Tasa por 1.000 habitantes</dt><dd>Recuento dividido por la población residente y multiplicado por 1.000. Interior usa la población a 1 de enero; el INE, a 1 de julio.</dd>
+        <dt>Tasa ajustada por edad y sexo</dt><dd>Tasa que tendría un grupo con la misma estructura de edad y sexo que una población de referencia. Solo se calcula para España.</dd>
+        <dt>Provisional, consolidado, definitivo</dt><dd>Provisional: dato trimestral que puede cambiar. Consolidado: dato anual cerrado de Interior. Definitivo: dato anual del INE.</dd>
+      </dl></Plegable>
+    <Plegable resumen="Tres estadísticas que no se suman ni se comparan entre sí">
       <ul><li><strong>Infracciones registradas (Interior):</strong> hechos conocidos por la policía. No son todos los delitos (muchos no se denuncian) ni condenas.</li>
         <li><strong>Detenciones e investigados (Interior):</strong> actuaciones policiales, no personas distintas ni culpables. Presunción de inocencia.</li>
         <li><strong>Población condenada (INE):</strong> personas con sentencia firme inscrita en el año; el delito puede ser anterior y el territorio es el del juzgado.</li></ul>
-      <p>No se calculan «tasas de conversión» de detenidos a condenados ni se cruzan tablas de universos distintos.</p></Plegable>
+      <p>No se calculan «tasas de conversión» de detenidos a condenados ni se cruzan tablas de estadísticas distintas.</p></Plegable>
     <Plegable resumen="Nacionalidad: qué se puede saber y qué no">
       <ul><li>Ninguna fuente oficial publica el cruce <strong>país concreto × tipo de delito × comunidad</strong>. La web no lo estima.</li>
         <li>Interior publica, por separado: país × comunidad (sin tipo de delito) y extranjeros en conjunto × tipo de delito × comunidad.</li>
