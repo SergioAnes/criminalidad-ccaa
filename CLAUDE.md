@@ -102,5 +102,6 @@ indicador, cargado a demanda) → `npm run build`.
      sombrea el periodo.
   9. Gráficos (4/12/2026): cambios de serie en color con su año encima (rojo oscuro `#b42318` = no comparable; ámbar
      `#b7791f` = con cautela; distintos del naranja de la comunidad y del azul de España). Con «Número», la comunidad y
-     España van en dos gráficos, cada uno con su escala (nunca dos ejes). Si un dato no tiene mapa, el panel lo dice,
+     España van juntas como índice (año base = 100: el inicial de «Comparar años» o el primero con dato de ambas; cifra
+     real en cada punto); nunca dos ejes. Sin año común: dos gráficos. Si un dato no tiene mapa, el panel lo dice,
      explica el motivo y ofrece la alternativa (tasa, %, «Comparar años»).
