@@ -185,3 +185,4 @@ details.t-aviso ul { margin: 0; padding-left: 18px; }
 .titulo-serie { margin: 14px 0 0; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
 .titulo-serie i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .rupturas li.no-comp strong { color: #b42318; }
+.leyenda i.franja { background: rgb(127 127 127 / .2); border-top: 2px solid #b7791f; border-radius: 0; }
