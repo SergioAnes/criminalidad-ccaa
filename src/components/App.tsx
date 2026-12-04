@@ -649,15 +649,22 @@ function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, tit
   const { tope: max, marcas } = ejeRedondo(Math.max(...vs, 0));
   const x = (a: number) => m.l + ((a - anios[0]) / Math.max(1, anios.length - 1)) * (W - m.l - m.r);
   const y = (v: number) => H - m.b - (v / max) * (H - m.t - m.b);
-  // Una línea por posición (entre dos años): roja si alguna ruptura de esa posición no es comparable.
-  const pos = new Map<number, { nc: boolean; rs: Ruptura[]; etiqueta: boolean }>();
+  // Cambio de serie desde un año: una raya antes de ese año. Periodo cerrado (desde–hasta, p. ej., 2020): una franja sobre
+  // esos años, no dos rayas (la segunda parecía otro cambio). Rojo si alguna no es comparable.
+  const pos = new Map<number, { nc: boolean; rs: Ruptura[] }>();
+  const franjas = new Map<string, { desde: number; hasta: number; nc: boolean; rs: Ruptura[] }>();
   for (const r of rs) {
     if (r.desde == null) continue;
-    for (const a of [r.desde, ...(r.hasta != null && r.hasta + 1 <= anios[anios.length - 1] ? [r.hasta + 1] : [])]) {
-      const p = pos.get(a) ?? { nc: false, rs: [], etiqueta: false };
-      p.nc ||= r.comparable_con_anteriores === false; p.rs.push(r); p.etiqueta ||= a === r.desde; pos.set(a, p);
+    const nc = r.comparable_con_anteriores === false;
+    if (r.hasta != null) {
+      const k = `${r.desde}-${r.hasta}`, f = franjas.get(k) ?? { desde: r.desde, hasta: r.hasta, nc: false, rs: [] };
+      f.nc ||= nc; f.rs.push(r); franjas.set(k, f);
+    } else {
+      const p = pos.get(r.desde) ?? { nc: false, rs: [] };
+      p.nc ||= nc; p.rs.push(r); pos.set(r.desde, p);
     }
   }
+  const textoRs = (lista: Ruptura[]) => lista.map((r) => `${periodoRuptura(r)}${r.comparable_con_anteriores === false ? " (no comparable)" : " (con cautela)"}: ${r.texto_fuente}`).join("\n");
   return <>
     {titulo && <h4 className="titulo-serie"><i style={{ background: COLOR_TER(ters[0]) }} />{titulo}</h4>}
     <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label={`Evolución de ${ind.nombre}${titulo ? `, ${titulo}` : ""}`}>
@@ -666,17 +673,27 @@ function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, tit
         : <rect x={x(tramo[0])} width={x(tramo[1]) - x(tramo[0])} y={m.t} height={H - m.t - m.b} fill="var(--accent-soft)" opacity={0.7}><title>Periodo comparado: {tramo[0]}–{tramo[1]}</title></rect>)}
       {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, medida)}</text></g>)}
       {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
-      {referencia && <g><line x1={m.l} x2={W - m.r} y1={y(referencia.valor)} y2={y(referencia.valor)} stroke="var(--fg)" strokeOpacity={0.55} strokeDasharray="2 3" />
-        <text x={m.l + 4} y={y(referencia.valor) - 5} textAnchor="start" className="eje">{referencia.texto}</text></g>}
+      {referencia && <g><line x1={m.l} x2={W - m.r} y1={y(referencia.valor)} y2={y(referencia.valor)} stroke="var(--fg)" strokeOpacity={0.55} strokeDasharray="2 3" /></g>}
+      {[...franjas.values()].map((f) => {
+        const c = f.nc ? RUPT_NC : RUPT_CAUTELA, x0 = Math.max(m.l, x(f.desde - 0.5)), x1 = Math.min(W - m.r, x(f.hasta + 0.5));
+        return <g key={`${f.desde}-${f.hasta}`}>
+          <rect x={x0} width={x1 - x0} y={m.t} height={H - m.t - m.b} fill={c} fillOpacity={0.13} />
+          <line x1={x0} x2={x1} y1={m.t} y2={m.t} stroke={c} strokeWidth={2} />
+          {/* Si una raya empieza el mismo año, su etiqueta ya dice el año: no se repite. */}
+          {!pos.has(f.desde) && <text x={(x0 + x1) / 2} y={m.t - 8} textAnchor="middle" className="eje" style={{ fill: c, fontWeight: 600 }}>{f.desde === f.hasta ? f.desde : `${f.desde}–${f.hasta}`}</text>}
+          <title>{textoRs(f.rs)}</title></g>;
+      })}
       {[...pos].map(([a, p]) => <g key={a}>
         <line x1={x(a - 0.5)} x2={x(a - 0.5)} y1={m.t - 4} y2={H - m.b} stroke={p.nc ? RUPT_NC : RUPT_CAUTELA} strokeWidth={1.6} strokeDasharray="5 3" />
-        {p.etiqueta && <text x={x(a - 0.5)} y={m.t - 8} textAnchor="middle" className="eje" style={{ fill: p.nc ? RUPT_NC : RUPT_CAUTELA, fontWeight: 600 }}>{a}</text>}
-        <title>{p.rs.map((r) => `${periodoRuptura(r)}${r.comparable_con_anteriores === false ? " (no comparable)" : " (con cautela)"}: ${r.texto_fuente}`).join("\n")}</title></g>)}
+        <text x={x(a - 0.5)} y={m.t - 8} textAnchor="middle" className="eje" style={{ fill: p.nc ? RUPT_NC : RUPT_CAUTELA, fontWeight: 600 }}>{a}</text>
+        <title>{textoRs(p.rs)}</title></g>)}
       {ters.map((t) => {
         const pts = anios.map((a) => [a, val(t, a)] as const).filter(([, v]) => v != null) as [number, number][];
         return <g key={t}><polyline fill="none" stroke={COLOR_TER(t)} strokeWidth={2.2} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
           {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={2.6} fill={COLOR_TER(t)}><title>{etiqueta ? etiqueta(t, a) : `${terNombre(t)} ${a}: ${formato(v, medida)}`}</title></circle>)}</g>;
       })}
+      {/* La etiqueta del 100, encima de las líneas y con halo para que se lea. */}
+      {referencia && <text x={m.l + 12} y={y(referencia.valor) - 7} textAnchor="start" className="eje" style={{ paintOrder: "stroke", stroke: "var(--surface)", strokeWidth: 4 }}>{referencia.texto}</text>}
     </svg>
   </>;
 }
@@ -694,7 +711,8 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tram
   const grupos = separados ? [[ter], [ESPANA]] : [[ESPANA, ...(ter !== ESPANA ? [ter] : [])]];
   const hayDatos = (ts: string[]) => ts.some((t) => anios.some((a) => val(t, a) != null));
   const visibles = grupos.filter(hayDatos);
-  const rs = rupt(visibles.flat());
+  const rs = rupt(visibles.flat()).sort((a, b) => (a.desde ?? 0) - (b.desde ?? 0));
+  const hayFranja = rs.some((r) => r.hasta != null);
   const hayNC = rs.some((r) => r.comparable_con_anteriores === false), hayCautela = rs.some((r) => r.comparable_con_anteriores !== false);
   const valIdx = (t: string, a: number) => { const v = val(t, a), b = baseIdx == null ? null : val(t, baseIdx); return v == null || !b ? null : (v / b) * 100; };
   const fmtIdx = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
@@ -713,7 +731,8 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tram
       {visibles.map((g) => <GraficoSerie key={g.join()} {...{ ters: g, ind, anios, val, medida, terNombre, tramo, rs: rupt(g), ...indiceProps }} titulo={separados ? terNombre(g[0]) : undefined} />)}
       <div className="leyenda">{!separados && visibles.flat().map((t) => <span key={t}><i style={{ background: COLOR_TER(t) }} />{terNombre(t)}</span>)}
         {hayNC && <span><i className="raya" style={{ borderColor: RUPT_NC }} />Cambio en la serie: no comparable</span>}
-        {hayCautela && <span><i className="raya" style={{ borderColor: RUPT_CAUTELA }} />Cambio en la serie: comparar con cautela</span>}</div>
+        {hayCautela && <span><i className="raya" style={{ borderColor: RUPT_CAUTELA }} />Cambio en la serie: comparar con cautela</span>}
+        {hayFranja && <span><i className="franja" style={{ borderTopColor: rs.some((r) => r.hasta != null && r.comparable_con_anteriores === false) ? RUPT_NC : RUPT_CAUTELA }} />Franja: año aislado (no se compara igual con los de alrededor)</span>}</div>
       {rs.length > 0 && <Plegable resumen={`Cambios en la serie: ${[...rs.reduce((m, r) => m.set(periodoRuptura(r), (m.get(periodoRuptura(r)) ?? false) || r.comparable_con_anteriores === false), new Map<string, boolean>())]
           .sort().map(([a, nc]) => a + (nc ? " (no comparable)" : " (con cautela)")).join(", ")}`}
         abierto={false}><ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{periodoRuptura(r)}{r.comparable_con_anteriores === false ? (r.hasta != null ? " · no comparable con los años de alrededor" : " · no comparable con años anteriores") : " · comparar con cautela"}{r.origen === "observado" ? " · salto en los datos que la fuente no marca" : ""}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul></Plegable>}
