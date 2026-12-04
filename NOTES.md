@@ -114,6 +114,32 @@ Fechas trimestrales (1 de enero, 1 de abril, 1 de julio, 1 de octubre). [Pendien
 - **Anuarios Estadísticos de Interior** (PDF), para los años anteriores a 2010.
 - **Otras fuentes:** CGPJ, Fiscalía, Eurostat (`crim_*`) y BOE (hitos legales).
 
+### 2.5 Fuentes nuevas auditadas (4/12/2026) — descargadas y leídas, aún no publicadas
+
+Mismo servidor PC-Axis de Interior (`Datos4`, `Datos6`), tablas por CCAA:
+
+| Tabla | Contenido | Años | Cobertura según la nota de la tabla |
+|---|---|---|---|
+| 04001 | Victimizaciones × 44 tipologías × edad (6 tramos + desconocida) × sexo | 2013–2025 | PN, GC, Foral y locales en toda la serie; **Ertzaintza desde 2019, Mossos desde 2020**; estafas informáticas sin Mossos/Ertzaintza hasta 2014 |
+| 04003 | Victimizaciones en el ámbito familiar × sexo | 2015–2025 | Mujeres: todos los cuerpos; hombres: Ertzaintza desde 2019, Mossos desde 2020. Cita un **cambio de metodología sin fecha** [Pendiente: localizar año en la metodología] |
+| 04005 | Mujeres víctimas de hechos graves de violencia de género | 2015–2025 | Todos los cuerpos en toda la serie |
+| 04007 | Mujeres muertas por violencia de género (VioGén) | 2008–2025 | — |
+| 06001–06011 | Delitos de odio: hechos conocidos, esclarecidos y victimizaciones × ámbito (antigitanismo, aporofobia…) × calificación | 2021–2024 | Todos los cuerpos; País Vasco remite a una nota de la metodología [Pendiente: leerla] |
+| 07001–08007 | Propiedad industrial e intelectual (objetos intervenidos) | — | Poco interés para la web |
+
+Comprobado en 04001 [Comprobado]: los totales de edad y sexo cuadran con sus partes (0 descuadres) y la suma de CCAA = total
+nacional. **Ojo:** la tabla trae «TOTAL» de edad y «Total sexos» como valores: no sumarlos con las partes. La ruptura se ve
+en las cifras: Cataluña 5.825 (2019) → 231.117 (2020); País Vasco 1.369 (2018) → 81.020 (2019); España también se ve
+afectada. Una victimización ≠ una persona (una víctima puede contar varias veces) ≠ un hecho.
+
+INE, Estadística de Violencia Doméstica y de Género (operación VGD, 95 tablas): las tablas de la API revisadas son
+**solo de ámbito nacional** (víctimas con orden de protección o medidas cautelares, denunciados, condenados). [Pendiente]:
+comprobar si hay tablas por CCAA fuera de esta operación.
+
+Recomendación (por orden): 1) victimizaciones 04001 por tipología, sexo y edad, recuentos, con las rupturas 2019/2020;
+2) violencia de género (04005, 04007), sin ruptura de cobertura; 3) delitos de odio, solo 2021–2024 y con la nota del
+País Vasco leída antes; 4) penitenciaria y Eurostat siguen sin una tabla por CCAA descargable.
+
 ---
 
 ## 3. Matriz de disponibilidad real
