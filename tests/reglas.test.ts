@@ -6,6 +6,12 @@ const R = rupturas as Ruptura[];
 const DET = ["03001"];
 
 describe("rupturas de serie", () => {
+  it("un cambio en una subtipología bloquea también sus grupos padre y el total, no los grupos hermanos", () => {
+    const afectadas = (dim: string) => rupturasEntre(R, DET, "Interior", "16", dim, 2015, 2016).some((r) => r.id === "ertzaintza-homicidios-2016");
+    expect(["1.1.1", "1.1", "1", "T"].map(afectadas)).toEqual([true, true, true, true]);
+    expect(["1.2", "5", "1.1.1"].map((d) => afectadas(d) && d !== "1.1.1")).toEqual([false, false, false]);
+    expect(rupturasEntre(R, DET, "Interior", "13", "1.1.1", 2015, 2016).some((r) => r.id === "ertzaintza-homicidios-2016")).toBe(false);
+  });
   it("la ampliación de cobertura de 05001 en 2015 bloquea la variación solo en los territorios afectados", () => {
     for (const ter of ["09", "16", "00", "13"]) {
       const rs = rupturasEntre(R, ["05001"], "Interior", ter, "TOTAL grupo penal", 2014, 2015);

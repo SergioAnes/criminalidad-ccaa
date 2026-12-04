@@ -14,7 +14,7 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
   `src/data/rupturas.json` con el texto literal de la fuente y su enlace. La web lo marca en el gráfico y junto a la
   cifra; si dos años no son comparables lo dice y **no calcula la variación** entre ellos. No explicar saltos por
   nuestra cuenta. Interior no marca ausencias: un hueco de cobertura aparece como cifra baja.
-  Conocidas: Ertzaintza investigados desde 2025 (País Vasco ×5); Mossos desde 2020 (robos, homicidios, extranjeros);
+  Conocidas: Ertzaintza investigados desde 2025 (País Vasco ×5); Ertzaintza detenciones por homicidios consumados desde 2016; Mossos desde 2020 (robos, homicidios, extranjeros);
   estafas informáticas Mossos/Ertzaintza desde 2015; esclarecidos sin Ertzaintza; tabla 03009 sin Mossos hasta 2019;
   reforma penal 2015 (faltas); LO 10/2022 (delitos sexuales); 2020 pandemia.
 - Erratas de la fuente: «Nota sobre los datos» (p. ej., nota de 03009 dice Ertzaintza «a partir de 2024»; los datos y
