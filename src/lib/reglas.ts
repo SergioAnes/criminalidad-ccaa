@@ -5,6 +5,12 @@ export type Ruptura = {
   tipologias: string[] | string; desde: number | null; hasta?: number;
   comparable_con_anteriores: boolean | string; comparable_entre_territorios?: boolean;
   texto_fuente: string; enlace?: string; efecto_observado?: string; nota_sobre_datos?: string;
+  /** «observado»: salto visible en los datos que la fuente no marca; se muestra como tal, sin atribuirle causa. */
+  origen?: string;
+  /** false: afecta solo a esas tipologías y sus hijos, no a sus grupos padre ni al total (reclasificación entre grupos). */
+  afecta_a_grupos?: boolean;
+  /** Años en que al territorio le falta un cuerpo policial: «antes» de `desde`, o «durante» [desde, hasta]. */
+  cobertura_incompleta?: "antes" | "durante";
 };
 export type Fila = [number | null, number | null, number | null]; // valor, tasa, %
 export type Series = Record<string, Record<string, Record<string, Fila>>>; // dim -> territorio -> año
@@ -22,16 +28,29 @@ export function afecta(r: Ruptura, tablas: string[], universo: string, ter: stri
   if (!terOk) return false;
   if (r.tablas === "delitos sexuales" || Array.isArray(r.tipologias)) {
     const tips = Array.isArray(r.tipologias) ? r.tipologias : [];
+    if (r.afecta_a_grupos === false) return tips.some((t) => dim === t || dim.startsWith(t + "."));
     // En tipologías: afecta al grupo, a sus hijos, a sus grupos padre y al total (todos contienen la parte que cambia).
     return dim === "T" || tips.some((t) => dim === t || dim.startsWith(t + ".") || t.startsWith(dim + "."));
   }
   return true;
 }
 
-/** Rupturas con año de inicio en (desde, hasta]: las que se cruzan al comparar dos años. */
+/** Rupturas que se cruzan al comparar dos años: empiezan en (lo, hi] o, si tienen `hasta`, terminan dentro
+ *  (un año aislado como 2020 no es comparable ni con el anterior ni con el siguiente). */
 export function rupturasEntre(rs: Ruptura[], tablas: string[], universo: string, ter: string, dim: string, a1: number, a2: number) {
   const [lo, hi] = a1 < a2 ? [a1, a2] : [a2, a1];
-  return rs.filter((r) => r.desde !== null && r.desde > lo && r.desde <= hi && afecta(r, tablas, universo, ter, dim));
+  const cruza = (a: number) => a > lo && a <= hi;
+  return rs.filter((r) => r.desde !== null && (cruza(r.desde) || (r.hasta != null && cruza(r.hasta + 1)))
+    && afecta(r, tablas, universo, ter, dim));
+}
+
+/** Rupturas por las que el dato de un territorio y año no se puede comparar con el de otras comunidades
+ *  (le falta un cuerpo policial ese año o la tabla no lo cubre nunca). */
+export function coberturaIncompleta(rs: Ruptura[], tablas: string[], universo: string, ter: string, dim: string, anio: number) {
+  return rs.filter((r) => afecta(r, tablas, universo, ter, dim) && (
+    (r.desde === null && r.comparable_entre_territorios === false)
+    || (r.desde !== null && r.cobertura_incompleta === "antes" && anio < r.desde)
+    || (r.desde !== null && r.cobertura_incompleta === "durante" && anio >= r.desde && anio <= (r.hasta ?? r.desde))));
 }
 
 /** Variación porcentual; null si no se puede calcular (falta dato, base cero o ruptura no comparable). */

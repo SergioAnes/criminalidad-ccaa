@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import mapa from "@/data/mapa-ccaa.json";
 import {
-  CCAA17, ESPANA, calidad, formato, formatoVar, rupturasEntre, afecta, variacion, variacionBalance,
+  CCAA17, ESPANA, calidad, coberturaIncompleta, formato, formatoVar, rupturasEntre, variacion, variacionBalance,
   type Ruptura, type Series,
 } from "@/lib/reglas";
 
@@ -98,22 +98,41 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
   }}>Reintentar</button></p>;
   if (!resumen) return <p role="status">Cargando los indicadores de {nombre}…</p>;
   const temas = [...new Set(indice.indicadores.map((i) => i.tema))];
-  return <div className="resumen-anual">{temas.map((tema) => (
+  // Avisos de cada indicador para ese territorio y año: cambio respecto al año anterior o cobertura incompleta.
+  const avisosDe = (i: Indicador) => {
+    const dim = i.dimension.defecto;
+    const cambio = rupturasEntre(indice.rupturas, i.tablas_rupturas, i.universo, ter, dim, anio - 1, anio);
+    const incompleta = coberturaIncompleta(indice.rupturas, i.tablas_rupturas, i.universo, ter, dim, anio);
+    const todas = [...new Map([...cambio, ...incompleta].map((r) => [r.id, r])).values()];
+    const graves = todas.filter((r) => incompleta.includes(r) || r.comparable_con_anteriores === false);
+    const etiqueta = (r: Ruptura) => incompleta.includes(r) ? `No comparable con otras comunidades en ${anio}`
+      : `Cambio en ${anio}: no comparable con ${anio - 1}`;
+    return { todas, graves, etiqueta };
+  };
+  return <div className="resumen-anual">{temas.map((tema) => {
+    const inds = indice.indicadores.filter((i) => i.tema === tema && i.id !== "det_pais");
+    // Un mismo aviso suele afectar a varias tarjetas del bloque: se explica una vez arriba.
+    const comunes = new Map<string, { r: Ruptura; texto: string; afectados: string[] }>();
+    for (const i of inds) { const a = avisosDe(i); for (const r of a.graves) {
+      const c = comunes.get(r.id) ?? { r, texto: a.etiqueta(r), afectados: [] }; c.afectados.push(i.nombre); comunes.set(r.id, c); } }
+    return (
     <section key={tema} className="grupo-anual"><h2>{tema}</h2>
+      {[...comunes.values()].map(({ r, texto, afectados }) => <p className="t-aviso aviso-bloque" key={r.id}>
+        <strong>⚠ {texto}.</strong> {textoRuptura(r)}
+        {afectados.length < inds.length && <> Afecta a: {afectados.join("; ")}.</>}</p>)}
       {/* «Por país» (03007) tiene el mismo total que «de nacionalidad extranjera» (03005): en el resumen sería una
           cifra repetida que parece distinta. Su desglose por país sigue en el detalle. */}
-      <div className="filas-indicadores">{indice.indicadores.filter((i) => i.tema === tema && i.id !== "det_pais").map((i) => {
+      <div className="filas-indicadores">{inds.map((i) => {
         const dim = i.dimension.defecto;
         const valor = resumen[i.id]?.[ter]?.[anio];
-        const rupturas = indice.rupturas.filter((r) => (r.desde === null || r.desde === anio) && afecta(r, i.tablas_rupturas, i.universo, ter, dim));
-        const advertencias = rupturas.filter((r) => r.comparable_con_anteriores === false || r.comparable_entre_territorios === false);
+        const { todas: rupturas, graves: advertencias, etiqueta } = avisosDe(i);
         const q = new URLSearchParams({ dato: i.id, dim, anio: String(anio), medida: "valor", ccaa: ter });
         return <article className="tarjeta resumen-indicador" key={i.id}>
           <h3>{valor == null ? i.nombre : <a href={`#datos?${q}`}>{i.nombre}</a>}</h3>
           <div className="cifra">{valor == null ? <strong>Sin dato para {anio}</strong> : <><strong className="t-valor">{formato(valor, "valor")}</strong> <span>{i.unidad}</span></>}</div>
           <div className="t-dim">{nombre} · {anio} · {tema}</div>
           <FuenteDato ind={i} />
-          {advertencias.map((r) => <p className="t-aviso" key={r.id}>{r.desde === null ? "Cobertura territorial distinta" : `Ruptura en ${anio}. No comparable con el año anterior`}. {r.texto_fuente}</p>)}
+          {advertencias.map((r) => <p className="t-aviso" key={r.id}>⚠ {etiqueta(r)} (ver aviso del bloque).</p>)}
           {valor != null && valor < 20 && <p className="t-aviso">Recuento pequeño.</p>}
           <Plegable resumen="Qué mide y avisos"><p>{i.ficha.mide} {i.ficha.limite}</p>
             <ul>{i.avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
@@ -122,8 +141,8 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
           </Plegable>
         </article>;
       })}</div>
-    </section>
-  ))}</div>;
+    </section>);
+  })}</div>;
 }
 
 export function App() {
@@ -174,7 +193,8 @@ export function App() {
   const set = (p: Partial<Estado>) => setE((x) => ({ ...x, ...p }));
   const dimEtiqueta = ind.dimension.valores.find((v) => v.cod === dim)?.etiqueta ?? dim;
   const rup = (ter: string, a1: number, a2: number) => rupturasEntre(indice.rupturas, ind.tablas_rupturas, ind.universo, ter, dim, a1, a2);
-  const notasTer = (ter: string) => indice.rupturas.filter((r) => r.desde === null && afecta(r, ind.tablas_rupturas, ind.universo, ter, dim));
+  // Territorios cuyo dato de ese año no se puede comparar con el de otras comunidades (les falta un cuerpo policial).
+  const notasTer = (ter: string) => coberturaIncompleta(indice.rupturas, ind.tablas_rupturas, ind.universo, ter, dim, anio);
   const anios: number[] = []; for (let a = ind.periodos[0]; a <= ind.periodos[1]; a++) anios.push(a);
   const temas = [...new Set(indice.indicadores.map((i) => i.tema))];
   const medidaTxt = { valor: ind.unidad, tasa: ind.tasa ?? "", pct: ind.pct ?? "" }[medida];
@@ -246,7 +266,7 @@ export function App() {
           {anio < ind.periodos[0] || anio > ind.periodos[1] ? <p>Sin dato para {anio}. Serie disponible de {ind.periodos[0]} a {ind.periodos[1]}.</p> : !s ? <p className="cargando">Cargando…</p> : (<>
             {ficha ? <>{tarjetas}{evolucion}</> : <>
               <div className="rejilla">
-                <Mapa {...{ ind, anio, val, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta }} />
+                <Mapa {...{ ind, anio, val, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta, notasTer }} />
                 <div className="resumen-territorial">{tarjetas}<a href={enlace("comunidad")}>Ver ficha de {terNombre(e.ter)} →</a></div>
               </div>
               <div className="panel detalle">
@@ -254,7 +274,7 @@ export function App() {
                   {["Comparación", "Evolución", "Tabla"].map((vista) => <button key={vista} aria-pressed={detalle === vista}
                     onClick={() => setDetalle(vista)}>{vista}</button>)}
                 </div>
-                {detalle === "Comparación" && <Ranking {...{ ind, anio, val, n, medida, terNombre, sel: e.ter, onSel: onTer }} />}
+                {detalle === "Comparación" && <Ranking {...{ ind, anio, val, n, medida, terNombre, sel: e.ter, onSel: onTer, notasTer, medidas }} />}
                 {detalle === "Evolución" && evolucion}
                 {detalle === "Tabla" && <Tabla {...{ ind, anio, s, rup, terNombre, dimEtiqueta, medidas }} />}
               </div>
@@ -266,7 +286,7 @@ export function App() {
           <section className="avisos">
             <Plegable resumen={`Avisos de este dato (${ind.avisos.length + notasTer(e.ter).length})`}>
               <ul>{ind.avisos.map((a, i) => <li key={i}>{a}</li>)}
-                {notasTer(e.ter).map((r) => <li key={r.id}><strong>{terNombre(e.ter)}:</strong> {r.texto_fuente}</li>)}</ul>
+                {notasTer(e.ter).map((r) => <li key={r.id}><strong>{terNombre(e.ter)}, {anio}:</strong> {textoRuptura(r)}</li>)}</ul>
             </Plegable>
             {ind.nota_fuente && <Plegable resumen="Nota literal de la fuente"><p className="literal">{ind.nota_fuente}</p></Plegable>}
             {ind.fecha_fuente && <p className="fuente">Fecha del fichero de la fuente: {fechaPx(ind.fecha_fuente)}.</p>}
@@ -300,9 +320,16 @@ function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter,
           <span>{unidadBreve(ind, medida)}</span></div>
         <div className="t-dim">{dimEtiqueta} · {anio}</div>
         <FuenteDato ind={ind} />
-        <div className="t-var">{anio > ind.periodos[0] ? (v.valor != null ? <>Respecto a {anio - 1}: <strong>{medida === "pct" ? `${(val(t, anio)! - val(t, anio - 1)! >= 0 ? "+" : "−")}${Math.abs(val(t, anio)! - val(t, anio - 1)!).toLocaleString("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} puntos` : formatoVar(v.valor)}</strong></> : <span className="no-comp">{v.motivo}</span>) : null}</div>
-        {[...v.avisos].map((r) => <div className="t-aviso" key={r.id}>⚠ {r.desde}: {r.texto_fuente.slice(0, 160)}{r.texto_fuente.length > 160 ? "…" : ""}</div>)}
-        {notasTer(t).map((r) => <div className="t-aviso" key={r.id}>⚠ No comparable con otras comunidades: {r.texto_fuente}</div>)}
+        <div className="t-var">{t !== ESPANA && val(ESPANA, anio) != null && CCAA17.every((c) => val(c, anio) == null)
+          ? <span className="no-comp">Este dato solo existe para el conjunto de España.</span>
+          : anio > ind.periodos[0] ? (v.valor != null ? <>Respecto a {anio - 1}: <strong>{medida === "pct" ? `${(val(t, anio)! - val(t, anio - 1)! >= 0 ? "+" : "−")}${Math.abs(val(t, anio)! - val(t, anio - 1)!).toLocaleString("es-ES", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} puntos` : formatoVar(v.valor)}</strong></> : <span className="no-comp">{v.motivo}</span>) : null}</div>
+        {[...new Map([...v.avisos, ...notasTer(t)].map((r) => [r.id, r])).values()].map((r) => {
+          const entre = notasTer(t).includes(r), tiempo = v.avisos.includes(r);
+          const que = t === ESPANA && entre ? `El total de España de ${anio} no incluye esa parte`
+            : entre && tiempo ? `No comparable con ${anio - 1} ni con otras comunidades` : entre ? `No comparable con otras comunidades en ${anio}` : `${periodoRuptura(r)}`;
+          const txt = textoRuptura(r);
+          return <div className="t-aviso" key={r.id}>⚠ {que}: {txt.slice(0, 220)}{txt.length > 220 ? "…" : ""}</div>;
+        })}
         {q === "aviso" && <div className="t-aviso">Recuento pequeño (menos de 20): la cifra puede variar mucho de un año a otro.</div>}
         {q === "oculta" && medida === "tasa" && <div className="t-aviso">Tasa omitida por recuento inferior a 5.</div>}
       </div>);
@@ -310,13 +337,21 @@ function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter,
   return <section className="tarjetas" aria-label="Resumen territorial">{tarjeta(ter, true)}{ter !== ESPANA && tarjeta(ESPANA, false)}</section>;
 }
 
-function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta }: Omit<P, "n"> & { onSel: (t: string) => void; sel: string; dimEtiqueta: string }) {
+// Texto que se enseña de una ruptura: el literal de la fuente; si es un salto observado, también la cifra que lo muestra.
+const textoRuptura = (r: Ruptura) => r.origen === "observado" && r.efecto_observado ? `${r.texto_fuente} ${r.efecto_observado}` : r.texto_fuente;
+const periodoRuptura = (r: Ruptura) => r.hasta != null && r.hasta !== r.desde ? `${r.desde}–${r.hasta}` : String(r.desde);
+
+function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta, notasTer }: Omit<P, "n"> & {
+  onSel: (t: string) => void; sel: string; dimEtiqueta: string; notasTer: (t: string) => Ruptura[] }) {
   const titulo = [ind.nombre, medida === "tasa" ? unidadBreve(ind, medida) : medida === "pct" ? "(% del total)" : "", "·", anio].filter(Boolean).join(" ");
-  const vals = CCAA17.map((t) => val(t, anio)).filter((v): v is number => v != null).sort((a, b) => a - b);
+  const incompletas = CCAA17.filter((t) => notasTer(t).length);
+  // Las comunidades con cobertura incompleta ese año no cuentan para los tramos (como Ceuta y Melilla).
+  const vals = CCAA17.filter((t) => !incompletas.includes(t)).map((t) => val(t, anio)).filter((v): v is number => v != null).sort((a, b) => a - b);
   if (medida === "valor" || ind.sin_ranking || !vals.length) return (
     <section className="panel mapa-vacio"><h2>{titulo}</h2><p>{dimEtiqueta}</p>
       <p>{ind.sin_ranking ? "La fuente no ofrece un denominador compatible para un mapa comparativo." : medida === "valor"
         ? "El mapa compara tasas o porcentajes. Los recuentos se pueden consultar en la comparación y en la tabla."
+        : val(ESPANA, anio) != null ? "Este dato solo existe para el conjunto de España: no hay valores por comunidad que representar."
         : "Sin valores territoriales disponibles para representar esta selección."}</p></section>);
   const corte = (q: number) => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))];
   const cortes = [0.2, 0.4, 0.6, 0.8].map(corte);
@@ -329,39 +364,56 @@ function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta }: Om
         {mapa.regiones.map((r) => {
           const t = porMapa[r.id]; if (!t) return <path key={r.id} d={r.d} fill="none" stroke="var(--line)" />;
           const aparte = t === "18" || t === "19";
+          const incompleta = incompletas.includes(t);
           const v = val(t, anio);
-          return (<path key={r.id} d={r.d} fill={aparte ? "var(--surface-2)" : color(v)} stroke={sel === t ? "var(--fg)" : "var(--surface)"} strokeWidth={sel === t ? 1.6 : 0.6}
+          return (<path key={r.id} d={r.d} fill={aparte ? "var(--surface-2)" : incompleta ? "url(#rayado)" : color(v)} stroke={sel === t ? "var(--fg)" : "var(--surface)"} strokeWidth={sel === t ? 1.6 : 0.6}
             role="button" tabIndex={0} aria-pressed={sel === t} aria-label={`${terNombre(t)}, ${formato(v, medida)}`}
             onClick={() => onSel(t)} onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSel(t); }
-            }}><title>{terNombre(t)}: {formato(v, medida)}{aparte ? " (aparte: no cuenta para los colores)" : ""}</title></path>);
+            }}><title>{terNombre(t)}: {formato(v, medida)}{aparte ? " (aparte: no cuenta para los colores)" : incompleta ? " (no comparable con otras comunidades)" : ""}</title></path>);
         })}
+        <defs><pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="var(--surface-2)" /><line x1="0" y1="0" x2="0" y2="6" stroke="var(--muted)" strokeWidth="1.6" /></pattern></defs>
       </svg>
       <div className="leyenda">{AZULES.map((c, i) => <span key={c}><i style={{ background: c }} />{i === 0 ? `< ${formato(cortes[0], medida)}` : i === 4 ? `≥ ${formato(cortes[3], medida)}` : `${formato(cortes[i - 1], medida)}–${formato(cortes[i], medida)}`}</span>)}</div>
       <p className="nota">Cinco tramos con el mismo número de comunidades. Ceuta y Melilla, en gris: muy poca población; no cuentan para los tramos.</p>
+      {incompletas.length > 0 && <p className="nota"><i className="rayado" aria-hidden="true" /> Rayado: {incompletas.map(terNombre).join(", ")}. En {anio} su dato no
+        es comparable con el de otras comunidades para esta selección (ver la comparación); no cuenta para los tramos.</p>}
     </section>);
 }
 
-function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel }: P & { sel: string; onSel: (t: string) => void }) {
-  const filas = [...CCAA17, "18", "19"].map((t) => ({ t, v: val(t, anio) }));
+function Ranking({ ind, anio, val, n, medida, terNombre, sel, onSel, notasTer, medidas }: P & {
+  sel: string; onSel: (t: string) => void; notasTer: (t: string) => Ruptura[]; medidas: Medida[] }) {
+  const filas = [...CCAA17, "18", "19"].map((t) => ({ t, v: val(t, anio), inc: notasTer(t) }));
+  const esp = val(ESPANA, anio);
+  if (filas.every((f) => f.v == null)) {
+    const otras = medidas.filter((m) => m !== medida).map((m) => m === "valor" ? "«Número»" : m === "tasa" ? "«Por 1.000 hab.»" : "«% del total»");
+    return (<section className="panel"><h3>Comparación entre comunidades · {anio}</h3>
+      <p>{esp != null ? <>Este dato solo existe para el conjunto de España ({formato(esp, medida)}): la fuente no permite calcularlo por comunidad.</>
+        : "Sin valores por comunidad para esta selección."}{otras.length > 0 && <> Para comparar comunidades, elige {otras.join(" o ")}.</>}</p></section>);
+  }
+  const incompletas = filas.filter((f) => f.inc.length);
+  const notas = [...new Map(incompletas.flatMap((f) => f.inc).map((r) => [r.id, r])).values()];
   // Con recuentos no se ordena por tamaño: el orden reflejaría sobre todo la población (mismo criterio que el mapa).
   const alfabetico = ind.sin_ranking || medida === "valor";
-  if (!alfabetico) filas.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  // Las de cobertura incompleta van al final: no tienen puesto entre las comparables.
+  if (!alfabetico) filas.sort((a, b) => (Number(a.inc.length > 0) - Number(b.inc.length > 0)) || ((b.v ?? -1) - (a.v ?? -1)));
   else filas.sort((a, b) => terNombre(a.t).localeCompare(terNombre(b.t), "es"));
-  const max = Math.max(...filas.map((f) => f.v ?? 0), val(ESPANA, anio) ?? 0) || 1;
-  const esp = val(ESPANA, anio);
+  const max = Math.max(...filas.map((f) => f.v ?? 0), esp ?? 0) || 1;
   return (
     <section className="panel"><h3>{alfabetico ? "Por comunidad (orden alfabético, sin puestos)" : "Comparación entre comunidades"} · {anio}</h3>
       {medida === "valor" && !ind.sin_ranking && <p className="nota">Recuentos: dependen sobre todo del tamaño de cada comunidad. Para comparar, elige «Por 1.000 hab.» o «% del total» si el dato lo ofrece.</p>}
       <ol className="ranking">
-        {filas.map(({ t, v }) => (
-          <li key={t} className={(sel === t ? "sel " : "") + (t === "18" || t === "19" ? "aparte" : "")}><button aria-pressed={sel === t} onClick={() => onSel(t)}>
-            <span className="r-nom">{terNombre(t)}</span>
+        {filas.map(({ t, v, inc }) => (
+          <li key={t} className={(sel === t ? "sel " : "") + (t === "18" || t === "19" ? "aparte " : "") + (inc.length ? "incompleta" : "")}><button aria-pressed={sel === t} onClick={() => onSel(t)}>
+            <span className="r-nom">{terNombre(t)}{inc.length > 0 && <sup title="Cobertura incompleta"> *</sup>}</span>
             <span className="r-barra"><i style={{ width: `${((v ?? 0) / max) * 100}%` }} />{medida !== "valor" && esp != null && <b style={{ left: `${(esp / max) * 100}%` }} title={`España: ${formato(esp, medida)}`} />}</span>
             <span className="r-val">{medida === "tasa" && calidad(n(t, anio)) === "oculta" ? "—" : formato(v, medida)}</span>
           </button></li>))}
       </ol>
       {medida !== "valor" && <p className="nota">La raya vertical es el dato oficial de España ({formato(esp, medida)}), no la media de las comunidades.</p>}
+      {notas.length > 0 && <p className="nota">* Barra rayada, sin puesto: en {anio} el dato de {incompletas.map((f) => terNombre(f.t)).join(", ")} no es comparable
+        con el de otras comunidades para esta selección. {notas.map((r) => <span key={r.id}>{textoRuptura(r)} </span>)}</p>}
     </section>);
 }
 
@@ -382,7 +434,7 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim }: Om
       <svg viewBox={`0 0 ${W} ${H}`} className="evolucion" role="img" aria-label={`Evolución de ${ind.nombre}`}>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => <g key={f}><line x1={m.l} x2={W - m.r} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={m.l - 6} y={y(max * f) + 4} textAnchor="end" className="eje">{formato(max * f, medida === "valor" ? "valor" : "tasa")}</text></g>)}
         {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
-        {rs.map((r) => r.desde != null && (<g key={r.id}><line x1={x(r.desde - 0.5)} x2={x(r.desde - 0.5)} y1={m.t} y2={H - m.b} stroke={r.comparable_con_anteriores === false ? "var(--s2)" : "var(--grey-line)"} strokeDasharray="4 3" /><title>{r.desde}: {r.texto_fuente}</title></g>))}
+        {rs.flatMap((r) => r.desde == null ? [] : [r.desde, ...(r.hasta != null && r.hasta + 1 <= anios[anios.length - 1] ? [r.hasta + 1] : [])].map((a) => (<g key={r.id + a}><line x1={x(a - 0.5)} x2={x(a - 0.5)} y1={m.t} y2={H - m.b} stroke={r.comparable_con_anteriores === false ? "var(--s2)" : "var(--grey-line)"} strokeDasharray="4 3" /><title>{periodoRuptura(r)}: {r.texto_fuente}</title></g>)))}
         {dibujar.map((t, i) => {
           const pts = anios.map((a) => [a, val(t, a)] as const).filter(([, v]) => v != null) as [number, number][];
           return <g key={t}><polyline fill="none" stroke={colores[dibujar.length === 1 && t !== ESPANA ? 1 : i]} strokeWidth={2.2} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
@@ -391,7 +443,7 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim }: Om
       </svg>
       <div className="leyenda">{dibujar.map((t, i) => <span key={t}><i style={{ background: colores[dibujar.length === 1 && t !== ESPANA ? 1 : i] }} />{terNombre(t)}</span>)}
         {rs.length > 0 && <span><i className="raya" />Cambio en la serie (rojo: no comparable)</span>}</div>
-      {rs.length > 0 && <ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{r.desde}{r.comparable_con_anteriores === false ? " · no comparable con años anteriores" : " · comparar con cautela"}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul>}
+      {rs.length > 0 && <ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{periodoRuptura(r)}{r.comparable_con_anteriores === false ? (r.hasta != null ? " · no comparable con los años de alrededor" : " · no comparable con años anteriores") : " · comparar con cautela"}{r.origen === "observado" ? " · salto en los datos que la fuente no marca" : ""}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul>}
     </section>);
 }
 
@@ -443,7 +495,7 @@ function Metodo({ indice }: { indice: Indice }) {
         <li><strong>INE:</strong> población residente a 1 de julio del año, de 18 y más años (adultos) o de 14 a 17 (menores). Comprobado: reproduce las 25 tasas publicadas para 2025.</li>
         <li>Con recuentos de menos de 5 no se da tasa; de menos de 20, se avisa (criterio propio).</li></ul></Plegable>
     <Plegable resumen={`Cambios en las series (${indice.rupturas.length})`}>
-      <ul>{indice.rupturas.map((r) => <li key={r.id}><strong>{r.desde ?? "Todos los años"} · {r.comparable_con_anteriores === false ? "no comparable con años anteriores" : r.comparable_con_anteriores === true ? "comparable en el tiempo; no entre territorios" : "comparar con cautela"}:</strong> {r.texto_fuente} {r.enlace && <a href={r.enlace} target="_blank" rel="noreferrer">Fuente oficial</a>}</li>)}</ul></Plegable>
+      <ul>{indice.rupturas.map((r) => <li key={r.id}><strong>{r.desde == null ? "Todos los años" : periodoRuptura(r)}{r.origen === "observado" ? " · observado en los datos" : ""} · {r.comparable_con_anteriores === false ? (r.hasta != null ? "no comparable con los años de alrededor" : "no comparable con años anteriores") : r.comparable_con_anteriores === true ? "comparable en el tiempo; no entre territorios" : "comparar con cautela"}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>} {r.enlace && <a href={r.enlace} target="_blank" rel="noreferrer">Fuente oficial</a>}</li>)}</ul></Plegable>
     <Plegable resumen="Fuentes">
       <ul><li><a href="https://estadisticasdecriminalidad.ses.mir.es/" target="_blank" rel="noreferrer">Portal Estadístico de Criminalidad, Ministerio del Interior</a> (datos consolidados) y <a href="https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/balances.html" target="_blank" rel="noreferrer">Balance trimestral</a> (provisional, en su pestaña aparte).</li>
         <li><a href="https://www.ine.es/dyngs/Prensa/EPCAEPCM2025.htm" target="_blank" rel="noreferrer">INE, Estadística de la Población Condenada 2025</a> y Estadística Continua de Población.</li></ul></Plegable>

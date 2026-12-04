@@ -14,9 +14,15 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
   `src/data/rupturas.json` con el texto literal de la fuente y su enlace. La web lo marca en el gráfico y junto a la
   cifra; si dos años no son comparables lo dice y **no calcula la variación** entre ellos. No explicar saltos por
   nuestra cuenta. Interior no marca ausencias: un hueco de cobertura aparece como cifra baja.
-  Conocidas: Ertzaintza investigados desde 2025 (País Vasco ×5); Ertzaintza detenciones por homicidios consumados desde 2016; Mossos desde 2020 (robos, homicidios, extranjeros);
+  Conocidas: Ertzaintza investigados desde 2025 (País Vasco ×5); Ertzaintza detenciones por homicidios consumados desde 2016;
+  Mossos desde 2020 (detenciones: toda la tabla; hechos y esclarecidos: solo las tipologías que cita cada nota);
   estafas informáticas Mossos/Ertzaintza desde 2015; esclarecidos sin Ertzaintza; tabla 03009 sin Mossos hasta 2019;
-  reforma penal 2015 (faltas); LO 10/2022 (delitos sexuales); 2020 pandemia.
+  reforma penal 2015 (faltas; «otros contra las personas» y «otros contra la libertad», 2015 año de transición);
+  LO 10/2022 (delitos sexuales); 2020 pandemia.
+  Saltos observados que la fuente no marca (`origen: "observado"`, se muestran con la cifra, sin causa): detenciones
+  2010→2011 (todas salvo Cataluña y País Vasco); hueco de 2020 en robos en vehículos de Cataluña; robos en vehículos del
+  País Vasco (no comparables con otras comunidades). `cobertura_incompleta` («antes»/«durante») marca los años en que una
+  comunidad no se compara con las demás: rayado en el mapa y en la comparación, sin puesto y fuera de los tramos.
 - Erratas de la fuente: «Nota sobre los datos» (p. ej., nota de 03009 dice Ertzaintza «a partir de 2024»; los datos y
   las demás tablas dicen 2025).
 - España = total oficial, nunca media de CCAA. Ceuta y Melilla aparte. «En el extranjero» y «Desconocida» aparte.
@@ -39,6 +45,7 @@ Auditoría completa y decisiones D1-D8 (aprobadas el 3/12/2026): `NOTES.md`. Lee
 ## Comandos
 
 - `python scripts/descargar.py`, `python scripts/extraer_*.py`. En PowerShell, `npm.cmd` / `npx.cmd`.
+- Tests: ejecutar vitest desde `C:\Proyectos\...` (unidad en mayúscula); con `c:\` falla con «reading 'config'».
 
 ## Estado (4/12/2026) y siguiente paso
 
@@ -53,7 +60,7 @@ indicador, cargado a demanda) → `npm run build`.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - La portada rediseñada y el detalle territorial de un indicador están publicados en main (`03494d8`).
 - Seguimiento por bloques:
-  1. Hecho: tests (`npx.cmd vitest run`, 31): rupturas, variación, cifras publicadas INE e Interior, coherencia.
+  1. Hecho: tests (`npx.cmd vitest run`, 40): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
