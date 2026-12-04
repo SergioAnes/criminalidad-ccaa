@@ -640,8 +640,10 @@ const RUPT_NC = "#b42318", RUPT_CAUTELA = "#b7791f";
 const COLOR_TER = (t: string) => t === ESPANA ? "var(--s1)" : "var(--s2)";
 
 /** Un gráfico de líneas de la evolución, con su propia escala, las rupturas de esos territorios y el periodo elegido. */
-function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, titulo }: { ters: string[]; ind: Indicador; anios: number[];
-  val: (t: string, a: number) => number | null; medida: Medida; terNombre: (c: string) => string; rs: Ruptura[]; tramo?: [number, number] | null; titulo?: string }) {
+function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, titulo, etiqueta, referencia }: { ters: string[]; ind: Indicador; anios: number[];
+  val: (t: string, a: number) => number | null; medida: Medida; terNombre: (c: string) => string; rs: Ruptura[]; tramo?: [number, number] | null; titulo?: string;
+  /** Texto de cada punto (por defecto, la cifra); `referencia`: línea horizontal (el 100 del índice). */
+  etiqueta?: (t: string, a: number) => string; referencia?: { valor: number; texto: string } }) {
   const W = 640, H = titulo ? 200 : 240, m = { l: 56, r: 16, t: 24, b: 28 };
   const vs = ters.flatMap((t) => anios.map((a) => val(t, a))).filter((v): v is number => v != null);
   const { tope: max, marcas } = ejeRedondo(Math.max(...vs, 0));
@@ -664,6 +666,8 @@ function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, tit
         : <rect x={x(tramo[0])} width={x(tramo[1]) - x(tramo[0])} y={m.t} height={H - m.t - m.b} fill="var(--accent-soft)" opacity={0.7}><title>Periodo comparado: {tramo[0]}–{tramo[1]}</title></rect>)}
       {marcas.map((v) => <g key={v}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={m.l - 6} y={y(v) + 4} textAnchor="end" className="eje">{formatoEje(v, medida)}</text></g>)}
       {anios.filter((a, i) => i % 2 === 0 || a === anios[anios.length - 1]).map((a) => <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="eje">{a}</text>)}
+      {referencia && <g><line x1={m.l} x2={W - m.r} y1={y(referencia.valor)} y2={y(referencia.valor)} stroke="var(--fg)" strokeOpacity={0.55} strokeDasharray="2 3" />
+        <text x={m.l + 4} y={y(referencia.valor) - 5} textAnchor="start" className="eje">{referencia.texto}</text></g>}
       {[...pos].map(([a, p]) => <g key={a}>
         <line x1={x(a - 0.5)} x2={x(a - 0.5)} y1={m.t - 4} y2={H - m.b} stroke={p.nc ? RUPT_NC : RUPT_CAUTELA} strokeWidth={1.6} strokeDasharray="5 3" />
         {p.etiqueta && <text x={x(a - 0.5)} y={m.t - 8} textAnchor="middle" className="eje" style={{ fill: p.nc ? RUPT_NC : RUPT_CAUTELA, fontWeight: 600 }}>{a}</text>}
@@ -671,7 +675,7 @@ function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, tit
       {ters.map((t) => {
         const pts = anios.map((a) => [a, val(t, a)] as const).filter(([, v]) => v != null) as [number, number][];
         return <g key={t}><polyline fill="none" stroke={COLOR_TER(t)} strokeWidth={2.2} points={pts.map(([a, v]) => `${x(a)},${y(v)}`).join(" ")} />
-          {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={2.6} fill={COLOR_TER(t)}><title>{terNombre(t)} {a}: {formato(v, medida)}</title></circle>)}</g>;
+          {pts.map(([a, v]) => <circle key={a} cx={x(a)} cy={y(v)} r={2.6} fill={COLOR_TER(t)}><title>{etiqueta ? etiqueta(t, a) : `${terNombre(t)} ${a}: ${formato(v, medida)}`}</title></circle>)}</g>;
       })}
     </svg>
   </>;
@@ -679,19 +683,34 @@ function GraficoSerie({ ters, ind, anios, val, medida, terNombre, rs, tramo, tit
 
 function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim, tramo }: Omit<P, "anio" | "n"> & { anios: number[]; ter: string; ruptAll: Ruptura[]; dim: string; tramo?: [number, number] | null }) {
   const rupt = (ts: string[]) => [...new Map(ts.flatMap((t) => rupturasEntre(ruptAll, ind.tablas_rupturas, ind.universo, t, dim, anios[0] - 1, anios[anios.length - 1])).map((r) => [r.id, r])).values()];
-  // Con número, España y una comunidad no caben en la misma escala: cada uno en su gráfico (nunca dos ejes en uno).
-  const separados = medida === "valor" && ter !== ESPANA;
+  // Con número, España y una comunidad no caben en la misma escala (nunca dos ejes en un gráfico). Se dibujan juntas como
+  // índice: cada serie dividida por su cifra de un mismo año (= 100). Es un cambio de escala de cada línea: las rupturas
+  // significan lo mismo y la cifra real va en cada punto. Año base: el inicial de «Comparar años» o el primero con datos de ambas.
+  const conIndice = medida === "valor" && ter !== ESPANA;
+  const okBase = (a: number) => [ESPANA, ter].every((t) => (val(t, a) ?? 0) > 0);
+  const preferida = tramo && tramo[0] !== tramo[1] ? tramo[0] : null;
+  const baseIdx = !conIndice ? null : preferida != null && okBase(preferida) ? preferida : anios.find(okBase) ?? null;
+  const separados = conIndice && baseIdx == null; // si no hay un año con dato de ambas, cada una en su gráfico
   const grupos = separados ? [[ter], [ESPANA]] : [[ESPANA, ...(ter !== ESPANA ? [ter] : [])]];
   const hayDatos = (ts: string[]) => ts.some((t) => anios.some((a) => val(t, a) != null));
   const visibles = grupos.filter(hayDatos);
   const rs = rupt(visibles.flat());
   const hayNC = rs.some((r) => r.comparable_con_anteriores === false), hayCautela = rs.some((r) => r.comparable_con_anteriores !== false);
+  const valIdx = (t: string, a: number) => { const v = val(t, a), b = baseIdx == null ? null : val(t, baseIdx); return v == null || !b ? null : (v / b) * 100; };
+  const fmtIdx = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
+  const indiceProps = baseIdx == null ? {} : {
+    val: valIdx, referencia: { valor: 100, texto: `${baseIdx} = 100` },
+    etiqueta: (t: string, a: number) => `${terNombre(t)} ${a}: ${formato(val(t, a), "valor")} ${unidadBreve(ind, "valor")} (índice ${fmtIdx.format(valIdx(t, a) ?? 0)})`,
+  };
   return (
     <section className="panel"><h3>Evolución {anios[0]}–{anios[anios.length - 1]}</h3>
-      <p className="sub">{ind.nombre} · {medida === "pct" ? ind.pct : unidadBreve(ind, medida)}</p>
-      {separados && visibles.length > 1 && <p className="nota">Con números, {terNombre(ter)} y España van en gráficos separados, cada uno con su escala: en uno solo, la línea de la comunidad quedaría aplastada.
-        Para verlas juntas, elige una tasa o un porcentaje si el dato lo ofrece.</p>}
-      {visibles.map((g) => <GraficoSerie key={g.join()} {...{ ters: g, ind, anios, val, medida, terNombre, tramo, rs: rupt(g) }} titulo={separados ? terNombre(g[0]) : undefined} />)}
+      <p className="sub">{ind.nombre} · {baseIdx != null ? `índice (${baseIdx} = 100)` : medida === "pct" ? ind.pct : unidadBreve(ind, medida)}</p>
+      {baseIdx != null && <p className="nota">Con números, {terNombre(ter)} y España no caben en la misma escala. Por eso cada línea se muestra como
+        índice: 100 es su propia cifra de {baseIdx}; 120 significa un 20 % más que ese año y 80, un 20 % menos. Así se compara cómo evoluciona
+        cada una, no su tamaño. Las cifras reales aparecen al pasar el ratón por cada punto y en la tabla. Una línea roja entre {baseIdx} y otro año
+        indica que esa comparación no vale.</p>}
+      {separados && visibles.length > 1 && <p className="nota">Con números, {terNombre(ter)} y España van en gráficos separados, cada uno con su escala: no hay un año con dato de ambas para compararlas.</p>}
+      {visibles.map((g) => <GraficoSerie key={g.join()} {...{ ters: g, ind, anios, val, medida, terNombre, tramo, rs: rupt(g), ...indiceProps }} titulo={separados ? terNombre(g[0]) : undefined} />)}
       <div className="leyenda">{!separados && visibles.flat().map((t) => <span key={t}><i style={{ background: COLOR_TER(t) }} />{terNombre(t)}</span>)}
         {hayNC && <span><i className="raya" style={{ borderColor: RUPT_NC }} />Cambio en la serie: no comparable</span>}
         {hayCautela && <span><i className="raya" style={{ borderColor: RUPT_CAUTELA }} />Cambio en la serie: comparar con cautela</span>}</div>
