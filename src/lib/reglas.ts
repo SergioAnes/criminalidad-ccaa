@@ -22,8 +22,8 @@ export function afecta(r: Ruptura, tablas: string[], universo: string, ter: stri
   if (!terOk) return false;
   if (r.tablas === "delitos sexuales" || Array.isArray(r.tipologias)) {
     const tips = Array.isArray(r.tipologias) ? r.tipologias : [];
-    // En tipologías: afecta al grupo, a sus hijos y al total (que los contiene).
-    return dim === "T" || tips.some((t) => dim === t || dim.startsWith(t + "."));
+    // En tipologías: afecta al grupo, a sus hijos, a sus grupos padre y al total (todos contienen la parte que cambia).
+    return dim === "T" || tips.some((t) => dim === t || dim.startsWith(t + ".") || t.startsWith(dim + "."));
   }
   return true;
 }
