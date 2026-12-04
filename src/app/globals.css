@@ -173,3 +173,4 @@ details.mini[open] { display: block; margin-top: 4px; }
 details.t-aviso summary { cursor: pointer; font-weight: 600; }
 details.t-aviso[open] summary { margin-bottom: 4px; }
 .controles + .tarjetas { margin-top: 16px; }
+.t-valor.atenuada { color: var(--muted); }
