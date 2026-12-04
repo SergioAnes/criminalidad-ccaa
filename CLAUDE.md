@@ -86,4 +86,6 @@ indicador, cargado a demanda) → `npm run build`.
      calculados desde los JSON (ninguna cifra a mano) y glosario; frase «Cómo se lee» junto al dato. Ejes con valores
      redondos (`ejeRedondo`), avisos del territorio abiertos, gráfico bruta/ajustada, nombres cortos en los botones
      (`CORTOS`). El % de esclarecimiento se descartó (NOTES.md 2.4.1).
-  6. Vigilante de fuentes (aparcado). `public/og.png`.
+  6. `public/og.png` (1200x630, vista previa al compartir): `python scripts/generar_og.py` la rehace con el mapa de
+     infracciones por 1.000 habitantes del último año (mismos tramos que la web; necesita Chrome). Rehacerla tras
+     actualizar datos. Vigilante de fuentes: aparcado.
