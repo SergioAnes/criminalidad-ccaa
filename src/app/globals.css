@@ -125,7 +125,6 @@ i.rayado { display: inline-block; width: 12px; height: 12px; border-radius: 3px;
 .eje { font-size: 10px; fill: var(--muted); }
 .rupturas { font-size: .82rem; padding-left: 18px; }
 .rupturas li.no-comp { color: inherit; }
-.rupturas li.no-comp strong { color: var(--s2); }
 .tabla-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
@@ -183,3 +182,6 @@ details.t-aviso[open] summary { margin-bottom: 4px; }
 .r-barra b.cero { top: 0; bottom: 0; width: 1px; background: var(--muted); }
 .ranking.cambio .r-barra i { border-radius: 2px; }
 details.t-aviso ul { margin: 0; padding-left: 18px; }
+.titulo-serie { margin: 14px 0 0; font-size: .9rem; display: flex; align-items: center; gap: 6px; }
+.titulo-serie i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.rupturas li.no-comp strong { color: #b42318; }
