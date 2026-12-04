@@ -37,6 +37,9 @@ const CORTOS: Record<string, string> = {
 };
 const AZULES = ["#dbe7fb", "#a9c6f3", "#6f9ee6", "#3a73cf", "#1b4aa0"];
 const VISTAS = { datos: "Datos", comunidad: "Tu comunidad", trimestre: "Último trimestre (provisional)", metodo: "Cómo leer los datos" };
+// La pestaña del Balance dice qué periodo cubre (acumulado del año), no «último trimestre»: cambia sola con cada Balance.
+const hastaMes = (b: BalanceResumen) => `${b.anio} hasta ${b.meses.split("-").pop()}`;
+const vistaNombre = (v: string, b: BalanceResumen) => v === "trimestre" ? `${hastaMes(b)} (provisional)` : VISTAS[v as keyof typeof VISTAS];
 const TITULARES: Record<string, string> = {
   "Delitos registrados": "¿Cómo evolucionan las infracciones registradas en tu comunidad?",
   "Detenciones e investigados": "¿Cómo evolucionan las detenciones e investigaciones en tu comunidad?",
@@ -64,22 +67,27 @@ function leerHash(): Partial<Estado> {
 }
 
 
-function FuenteDato({ ind }: { ind: Indicador }) {
+/** Fuente de una cifra. `breve`: sin fecha (cuando la fecha de descarga se da una vez para todo el bloque);
+ *  `completa`: añade la fecha del fichero de la fuente. */
+function FuenteDato({ ind, breve, completa }: { ind: Indicador; breve?: boolean; completa?: boolean }) {
   const tablas = ind.tabla.split(" − ");
   return <p className="fuente"><a href={ind.url}>{ind.universo} · tabla {tablas[0]}</a>
-    {ind.url_2 && <> y <a href={ind.url_2}>tabla {tablas[1]}</a></>} · {ind.estado} ·
-    {" "}descarga del {ind.fecha_captura.split("-").reverse().join("/")}</p>;
+    {ind.url_2 && <> y <a href={ind.url_2}>tabla {tablas[1]}</a></>} · {ind.estado}
+    {!breve && <> · descarga del {ind.fecha_captura.split("-").reverse().join("/")}</>}
+    {completa && ind.fecha_fuente && <> · fichero de la fuente del {fechaPx(ind.fecha_fuente)}</>}</p>;
 }
 
 function FichaIndicador({ ind }: { ind: Indicador }) {
   return <section className="panel ficha-indicador">
     <h2>¿Qué mide este indicador?</h2>
     <dl><dt>Qué mide</dt><dd>{ind.ficha.mide}</dd>
-      <dt>Qué no mide</dt><dd>{ind.ficha.limite}</dd>
+      <dt>Qué no mide</dt><dd>{ind.ficha.limite}</dd></dl>
+    <Plegable resumen="Definición oficial y cálculo"><dl>
       <dt>Definición oficial resumida</dt><dd>{ind.ficha.definicion} <a href={ind.ficha.url}>Consultar metodología de {ind.universo} (PDF)</a></dd>
       {ind.formula && <><dt>Cálculo propio</dt><dd>{ind.formula}</dd></>}
-    </dl>
-    <FuenteDato ind={ind} />
+      {ind.tasa && <><dt>Tasa</dt><dd>{ind.tasa}</dd></>}
+    </dl></Plegable>
+    <FuenteDato ind={ind} completa />
   </section>;
 }
 
@@ -114,7 +122,8 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
       : `Cambio en ${anio}: no comparable con ${anio - 1}`;
     return { todas, graves, etiqueta };
   };
-  return <div className="resumen-anual">{temas.map((tema) => {
+  return <div className="resumen-anual"><p className="fuente">{nombre}, {anio}. Datos descargados el {indice.actualizado.split("-").reverse().join("/")};
+    la fuente y el estado de cada cifra van en su tarjeta.</p>{temas.map((tema) => {
     const inds = indice.indicadores.filter((i) => i.tema === tema && i.id !== "det_pais");
     // Un mismo aviso suele afectar a varias tarjetas del bloque: se explica una vez arriba.
     const comunes = new Map<string, { r: Ruptura; texto: string; afectados: string[] }>();
@@ -135,9 +144,8 @@ function ResumenComunidad({ indice, ter, anio, nombre }: { indice: Indice; ter: 
         return <article className="tarjeta resumen-indicador" key={i.id}>
           <h3>{valor == null ? i.nombre : <a href={`#datos?${q}`}>{i.nombre}</a>}</h3>
           <div className="cifra">{valor == null ? <strong>Sin dato para {anio}</strong> : <><strong className="t-valor">{formato(valor, "valor")}</strong> <span>{i.unidad}</span></>}</div>
-          <div className="t-dim">{nombre} · {anio} · {tema}</div>
-          <FuenteDato ind={i} />
-          {advertencias.map((r) => <p className="t-aviso" key={r.id}>⚠ {etiqueta(r)} (ver aviso del bloque).</p>)}
+          <FuenteDato ind={i} breve />
+          {advertencias.map((r) => <p className="t-aviso" key={r.id}>⚠ {etiqueta(r).replace(/^Cambio en \d{4}: n/, "N").replace(/ en \d{4}$/, "")}</p>)}
           {valor != null && valor < 20 && <p className="t-aviso">Recuento pequeño.</p>}
           <Plegable resumen="Qué mide y avisos"><p>{i.ficha.mide} {i.ficha.limite}</p>
             <ul>{i.avisos.map((aviso) => <li key={aviso}>{aviso}</li>)}
@@ -217,7 +225,7 @@ export function App() {
         </div>
         <nav className="pestanas" aria-label="Secciones">
           {Object.entries(VISTAS).map(([v, t]) => (
-            <a key={v} href={enlace(v)} aria-current={e.vista === v ? "page" : undefined}>{t}</a>))}
+            <a key={v} href={enlace(v)} aria-current={e.vista === v ? "page" : undefined}>{vistaNombre(v, indice.balance) ?? t}</a>))}
         </nav>
       </header>
 
@@ -266,14 +274,16 @@ export function App() {
             </div>
           </section>
 
-          <p className="universo"><strong>{ind.universo === "INE" ? "Condenas (INE)" : "Registro policial (Interior)"}</strong> · {medidaTxt}. {ind.lugar}
-            {ind.calculo_propio && <span className="etiqueta-propia"> Cálculo propio: {ind.formula}</span>}</p>
+          <div className="universo"><strong>{ind.universo === "INE" ? "Condenas (INE)" : "Registro policial (Interior)"}</strong> · {medidaTxt.split(" · ")[0]}.
+            {ind.calculo_propio && <span className="etiqueta-propia"> Cálculo propio.</span>}
+            {(medidaTxt.includes(" · ") || ind.lugar || ind.calculo_propio) && <details className="mini"><summary>Detalles</summary>
+              {medidaTxt.split(" · ").slice(1).join(" · ")}{medidaTxt.includes(" · ") ? ". " : ""}{ind.lugar} {ind.calculo_propio && ind.formula}</details>}</div>
 
           {anio < ind.periodos[0] || anio > ind.periodos[1] ? <p>Sin dato para {anio}. Serie disponible de {ind.periodos[0]} a {ind.periodos[1]}.</p> : !s ? <p className="cargando">Cargando…</p> : (<>
             {ficha ? <>{tarjetas}{evolucion}</> : <>
               <div className="rejilla">
                 <Mapa {...{ ind, anio, val, medida, terNombre, onSel: onTer, sel: e.ter, dimEtiqueta, notasTer }} />
-                <div className="resumen-territorial">{tarjetas}<a href={enlace("comunidad")}>Ver ficha de {terNombre(e.ter)} →</a></div>
+                <div className="resumen-territorial">{tarjetas}<a href={enlace("comunidad")}>Ver todos los datos de {terNombre(e.ter)} →</a></div>
               </div>
               <div className="panel detalle">
                 <div className="segmentos" role="group" aria-label="Vista de detalle">
@@ -295,7 +305,6 @@ export function App() {
                 {notasTer(e.ter).map((r) => <li key={r.id}><strong>{terNombre(e.ter)}, {anio}:</strong> {textoRuptura(r)}</li>)}</ul>
             </Plegable>
             {ind.nota_fuente && <Plegable resumen="Nota literal de la fuente"><p className="literal">{ind.nota_fuente}</p></Plegable>}
-            {ind.fecha_fuente && <p className="fuente">Fecha del fichero de la fuente: {fechaPx(ind.fecha_fuente)}.</p>}
           </section>
         </main>
       )}
@@ -359,9 +368,9 @@ function Tarjetas({ ind, anio, val, n, rup, medida, dimEtiqueta, terNombre, ter,
         {[...new Map([...v.avisos, ...notasTer(t)].map((r) => [r.id, r])).values()].map((r) => {
           const entre = notasTer(t).includes(r), tiempo = v.avisos.includes(r);
           const que = t === ESPANA && entre ? `El total de España de ${anio} no incluye esa parte`
-            : entre && tiempo ? `No comparable con ${anio - 1} ni con otras comunidades` : entre ? `No comparable con otras comunidades en ${anio}` : `${periodoRuptura(r)}`;
-          const txt = textoRuptura(r);
-          return <div className="t-aviso" key={r.id}>⚠ {que}: {txt.slice(0, 220)}{txt.length > 220 ? "…" : ""}</div>;
+            : entre && tiempo ? `No comparable con ${anio - 1} ni con otras comunidades` : entre ? `No comparable con otras comunidades en ${anio}`
+            : r.comparable_con_anteriores === false ? `Qué cambió en ${periodoRuptura(r)}` : `Comparar con cautela: cambio en ${periodoRuptura(r)}`;
+          return <details className="t-aviso" key={r.id}><summary>⚠ {que}</summary>{textoRuptura(r)}</details>;
         })}
         {q === "aviso" && <div className="t-aviso">Recuento pequeño (menos de 20): la cifra puede variar mucho de un año a otro.</div>}
         {q === "oculta" && medida === "tasa" && <div className="t-aviso">Tasa omitida por recuento inferior a 5.</div>}
@@ -409,7 +418,7 @@ function Mapa({ ind, anio, val, medida, terNombre, onSel, sel, dimEtiqueta, nota
           <rect width="6" height="6" fill="var(--surface-2)" /><line x1="0" y1="0" x2="0" y2="6" stroke="var(--muted)" strokeWidth="1.6" /></pattern></defs>
       </svg>
       <div className="leyenda">{AZULES.map((c, i) => <span key={c}><i style={{ background: c }} />{i === 0 ? `< ${formato(cortes[0], medida)}` : i === 4 ? `≥ ${formato(cortes[3], medida)}` : `${formato(cortes[i - 1], medida)}–${formato(cortes[i], medida)}`}</span>)}</div>
-      <p className="nota">Cinco tramos con el mismo número de comunidades. Ceuta y Melilla, en gris: muy poca población; no cuentan para los tramos.</p>
+      <p className="nota">Colores: las 17 comunidades en cinco grupos de tamaño parecido, de menor a mayor. Ceuta y Melilla, aparte (gris).</p>
       {incompletas.length > 0 && <p className="nota"><i className="rayado" aria-hidden="true" /> Rayado: {incompletas.map(terNombre).join(", ")}. En {anio} su dato no
         es comparable con el de otras comunidades para esta selección (ver la comparación); no cuenta para los tramos.</p>}
     </section>);
@@ -476,7 +485,9 @@ function Evolucion({ ind, anios, val, medida, terNombre, ter, ruptAll, dim }: Om
       </svg>
       <div className="leyenda">{dibujar.map((t, i) => <span key={t}><i style={{ background: colores[dibujar.length === 1 && t !== ESPANA ? 1 : i] }} />{terNombre(t)}</span>)}
         {rs.length > 0 && <span><i className="raya" />Cambio en la serie (rojo: no comparable)</span>}</div>
-      {rs.length > 0 && <ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{periodoRuptura(r)}{r.comparable_con_anteriores === false ? (r.hasta != null ? " · no comparable con los años de alrededor" : " · no comparable con años anteriores") : " · comparar con cautela"}{r.origen === "observado" ? " · salto en los datos que la fuente no marca" : ""}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul>}
+      {rs.length > 0 && <Plegable resumen={`Cambios en la serie: ${[...rs.reduce((m, r) => m.set(periodoRuptura(r), (m.get(periodoRuptura(r)) ?? false) || r.comparable_con_anteriores === false), new Map<string, boolean>())]
+          .sort().map(([a, nc]) => a + (nc ? " (no comparable)" : "")).join(", ")}`}
+        abierto={false}><ul className="rupturas">{rs.map((r) => <li key={r.id} className={r.comparable_con_anteriores === false ? "no-comp" : ""}><strong>{periodoRuptura(r)}{r.comparable_con_anteriores === false ? (r.hasta != null ? " · no comparable con los años de alrededor" : " · no comparable con años anteriores") : " · comparar con cautela"}{r.origen === "observado" ? " · salto en los datos que la fuente no marca" : ""}:</strong> {r.texto_fuente}{r.efecto_observado && <> <em>Dato: {r.efecto_observado}</em></>}{r.nota_sobre_datos && <> <em>Nota sobre los datos: {r.nota_sobre_datos}</em></>}</li>)}</ul></Plegable>}
     </section>);
 }
 
@@ -609,6 +620,8 @@ function BalanceVista({ indice, ter, onTer }: { indice: Indice; ter: string; onT
   const [cat, setCat] = useState("T");
   useEffect(() => { fetch("/datos/balance.json").then((r) => r.json()).then(setB); }, []);
   if (!b) return <main className="cargando">Cargando el Balance trimestral…</main>;
+  const f8 = b.fecha_fichero_fuente;
+  const antiguedad = Math.floor((Date.now() - Date.UTC(+f8.slice(0, 4), +f8.slice(4, 6) - 1, +f8.slice(6, 8))) / 864e5);
   const terNombre = (c: string) => indice.territorios.find((t) => t.cod === c)?.nombre ?? c;
   const catEt = b.categorias;
   const catNombre = catEt.find((c) => c.codigo === cat)?.etiqueta ?? cat;
@@ -646,8 +659,15 @@ function BalanceVista({ indice, ter, onTer }: { indice: Indice; ter: string; onT
   };
   return (
     <main>
-      <div className="intro"><h1>Balance trimestral de criminalidad</h1></div>
-      <p className="aviso-provisional"><strong>Provisional · {b.etiqueta} (acumulado {b.meses}).</strong> Bloque aparte de los datos anuales: otra clasificación y datos sin consolidar. No se mezcla con ellos ni se extrapola al año completo.</p>
+      <div className="intro"><h1>Infracciones conocidas en {b.anio}, de {b.meses.replace("-", " a ")}</h1>
+      </div>
+      <div className="aviso-provisional"><strong>Provisional.</strong> Balance de criminalidad de Interior ({b.etiqueta}), publicado el {fechaPx(b.fecha_fichero_fuente)}:
+        el dato más reciente, acumulado del año. Las series anuales consolidadas llegan hasta {indice.indicadores.find((i) => i.id === "hechos")?.periodos[1]}.
+        {" "}<details className="mini"><summary>Por qué va aparte</summary>Usa otra clasificación (13 categorías) y datos sin consolidar: no se
+        mezcla con los anuales, no se calculan tasas y no se extrapola al año completo. La variación es la que publica la fuente,
+        respecto al mismo periodo de {b.anio_anterior}.</details></div>
+      {antiguedad > 120 && <p className="aviso-provisional"><strong>Puede haber un Balance más reciente.</strong> Este se publicó hace {antiguedad} días e
+        Interior publica uno cada trimestre: consulta <a href={b.pagina} target="_blank" rel="noreferrer">todos los Balances</a>.</p>}
       <section className="controles">
         <label>Categoría del Balance
           <select value={cat} onChange={(x) => setCat(x.target.value)}>
@@ -660,7 +680,6 @@ function BalanceVista({ indice, ter, onTer }: { indice: Indice; ter: string; onT
           </select>
         </label>
       </section>
-      <p className="universo"><strong>Registro policial (Interior), Balance trimestral:</strong> {b.unidad}. Variación respecto al mismo periodo de {b.anio_anterior}, publicada por la fuente.</p>
       <section className="tarjetas">{tarjeta(ESPANA)}{ter !== ESPANA && tarjeta(ter)}</section>
       <section className="panel"><h3>Tabla · {catNombre} · acumulado {b.meses}</h3>
         <div className="tabla-scroll"><table>
@@ -757,10 +776,11 @@ function AjusteEdadSexo({ rupturas }: { rupturas: Ruptura[] }) {
         })}</tbody>
       </table></div></Plegable>
       <p className="nota">Por 1.000 habitantes de 18 y más años de cada nacionalidad, población residente a 1 de julio (INE).
-        En el total, la tasa bruta y la ajustada coinciden: es la propia población de referencia.
-        {cambios.length > 0 && <> * Año con cambio en la serie: {cambios.map((r) => `${r.desde}, ${r.texto_fuente}`).join(" · ")}</>}</p>
+        {cambios.length > 0 && <> * Año con cambio en la serie (ver «Cómo se calcula»).</>}</p>
       <Plegable resumen="Cómo se calcula">
         <ul><li>{aj.metodo}</li>
+          <li>En el total, la tasa bruta y la ajustada coinciden: es la propia población de referencia.</li>
+          {cambios.map((r) => <li key={r.id}>* {r.desde}: {r.texto_fuente}</li>)}
           <li>Personas condenadas por sexo, 9 tramos de edad y nacionalidad: tabla {aj.tabla}. Nacionalidad extranjera: {aj.extranjera}.</li>
           <li>Población por sexo, edad y nacionalidad a 1 de julio: tabla {aj.tabla_poblacion}, agrupada en los mismos tramos.</li>
           <li>Comprobado: la tasa bruta de 2025 reproduce la publicada por el INE (7,4 total; 6,1 española; 15,3 extranjera).</li>
