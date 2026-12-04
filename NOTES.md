@@ -114,6 +114,13 @@ Fechas trimestrales (1 de enero, 1 de abril, 1 de julio, 1 de octubre). [Pendien
 - **Anuarios Estadísticos de Interior** (PDF), para los años anteriores a 2010.
 - **Otras fuentes:** CGPJ, Fiscalía, Eurostat (`crim_*`) y BOE (hitos legales).
 
+### 2.4.1 Porcentaje de esclarecimiento: descartado (4/12/2026)
+
+El portal no publica una tasa de esclarecimiento (solo recuentos en 02001 y 02002). El cociente esclarecidos ÷ conocidos
+no es un porcentaje: en 559 combinaciones de comunidad, tipología y año los esclarecidos superan a los conocidos (p. ej.,
+homicidios dolosos en Cataluña, 2011: 263 frente a 242), así que los esclarecidos de un año no son un subconjunto de los
+hechos de ese año. No se calcula ni se muestra. [Comprobado]
+
 ### 2.5 Fuentes nuevas auditadas (4/12/2026) — descargadas y leídas, aún no publicadas
 
 Mismo servidor PC-Axis de Interior (`Datos4`, `Datos6`), tablas por CCAA:

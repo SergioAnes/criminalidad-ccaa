@@ -85,5 +85,5 @@ indicador, cargado a demanda) → `npm run build`.
   5. Mejoras de lectura (4/12/2026): comparabilidad entre comunidades (rayado), «Cómo leer los datos» con claves, ejemplos
      calculados desde los JSON (ninguna cifra a mano) y glosario; frase «Cómo se lee» junto al dato. Ejes con valores
      redondos (`ejeRedondo`), avisos del territorio abiertos, gráfico bruta/ajustada, nombres cortos en los botones
-     (`CORTOS`). Pendiente: % de esclarecimiento (comprobar si Interior publica su propia tasa).
+     (`CORTOS`). El % de esclarecimiento se descartó (NOTES.md 2.4.1).
   6. Vigilante de fuentes (aparcado). `public/og.png`.
