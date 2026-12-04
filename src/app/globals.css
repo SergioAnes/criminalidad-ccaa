@@ -159,3 +159,11 @@ tr.espana td { font-weight: 700; background: var(--surface-2); }
 }
 .aviso-provisional { background: var(--note-bg); color: var(--fg); border-left: 4px solid var(--note); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
 tr.sel td { font-weight: 600; }
+
+.metodo .intro p { max-width: 75ch; }
+.claves ol, .ejemplos { display: grid; gap: 10px; max-width: 85ch; padding-left: 1.3em; line-height: 1.5; }
+.glosario { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; max-width: 90ch; }
+.glosario dt { font-weight: 600; }
+.glosario dd { margin: 0; }
+@media (max-width: 600px) { .glosario { grid-template-columns: 1fr; } .glosario dd { margin-bottom: 6px; } }
+.lectura { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); line-height: 1.5; font-size: .92rem; }

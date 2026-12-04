@@ -82,4 +82,7 @@ indicador, cargado a demanda) → `npm run build`.
      (estandarización directa; INE 25645 × 56938 a 1 de julio; estándar = población residente de 18+ del mismo año;
      Extranjera = Total − Española por celda porque los grupos UE no están completos en todos los años; se comprueba
      con 25704). Pendiente: victimizaciones.
-  5. Vigilante de fuentes. `public/og.png`.
+  5. Mejoras de lectura (4/12/2026): comparabilidad entre comunidades (rayado), «Cómo leer los datos» con claves, ejemplos
+     calculados desde los JSON (ninguna cifra a mano) y glosario; frase «Cómo se lee» junto al dato. Pendiente: ejes
+     redondos, avisos visibles, gráfico de la tasa ajustada, nombres cortos en móvil, % de esclarecimiento.
+  6. Vigilante de fuentes (aparcado). `public/og.png`.
