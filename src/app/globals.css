@@ -186,3 +186,36 @@ details.t-aviso ul { margin: 0; padding-left: 18px; }
 .titulo-serie i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .rupturas li.no-comp strong { color: #b42318; }
 .leyenda i.franja { background: rgb(127 127 127 / .2); border-top: 2px solid #b7791f; border-radius: 0; }
+
+/* Tu comunidad (como en sanidad-ccaa) */
+.ficha-cab { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; padding-block: 20px 4px; }
+.ficha-cab h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.05; margin: 12px 0 0; }
+.ficha-cab .resumen { color: var(--muted); max-width: 62ch; margin: 12px 0 0; font-size: 1.02rem; line-height: 1.55; }
+.ficha-cab .resumen strong { color: var(--fg); }
+.ficha-cab select#f-ter { font-weight: 600; margin-top: 4px; }
+.ficha-controles { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; margin-top: 16px; }
+.ficha-controles label { display: grid; gap: 4px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.ficha-mapa .mapa { max-width: 300px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px; margin-top: 6px; }
+.ayuda { font-size: .85rem; color: var(--muted); margin: 0; }
+.leyenda-vs { display: inline-flex; gap: 12px; align-items: center; font-size: .8rem; color: var(--muted); padding-bottom: 6px; }
+.leyenda-vs i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.bloque { margin-top: 28px; }
+.bloque h2 { font-size: 1.2rem; margin: 0; }
+.bloque > .sub { color: var(--muted); font-size: .85rem; margin: 4px 0 10px; max-width: 90ch; }
+.filas { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.ind { display: grid; grid-template-columns: minmax(170px, 1.2fr) minmax(120px, .7fr) minmax(180px, 1.6fr) minmax(110px, .6fr); gap: 16px; align-items: center; padding: 14px 18px; border-top: 1px solid var(--line); }
+.ind:first-child { border-top: 0; }
+.ind .n { font-weight: 600; font-size: .92rem; }
+.ind .n a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.ind .n a:hover { color: var(--accent); }
+.ind .pos, .ind .delta, .ind .vs { font-size: .78rem; color: var(--muted); }
+.ind .val { font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.ind .val.atenuada { color: var(--muted); }
+.ind svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ind .sin-tira { font-size: .78rem; color: var(--muted); margin: 0; }
+@media (max-width: 860px) { .ficha-cab { grid-template-columns: 1fr; } .ficha-mapa .mapa { max-width: 260px; } }
+@media (max-width: 640px) {
+  .ind { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ind .spark { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ind .spark svg { width: 140px; flex: none; }
+}
