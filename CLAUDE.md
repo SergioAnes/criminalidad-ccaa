@@ -60,7 +60,7 @@ indicador, cargado a demanda) → `npm run build`.
 - Probado en Chrome (puppeteer-core en carpeta temporal): 8 vistas sin errores (los 404 son de Vercel Analytics).
 - La portada rediseñada y el detalle territorial de un indicador están publicados en main (`03494d8`).
 - Seguimiento por bloques:
-  1. Hecho: tests (`npx.cmd vitest run`, 41): rupturas, variación, cifras publicadas INE e Interior, coherencia.
+  1. Hecho: tests (`npx.cmd vitest run`, 46): rupturas, variación, cifras publicadas INE e Interior, coherencia.
   2. Hecho y publicado (main, 3/12/2026): Balance trimestral en pestaña aparte «Último trimestre (provisional)», desde el
      PC-Axis del Portal (no hace falta el PDF): `descargar.py balance` localiza el último trimestre en la página de
      Balances; `extraer_balance.py` comprueba sumas y la variación de la fuente. Con base cero la fuente da 100,0 %:
@@ -92,3 +92,11 @@ indicador, cargado a demanda) → `npm run build`.
   6. `public/og.png` (1200x630, vista previa al compartir): `python scripts/generar_og.py` la rehace con el mapa de
      infracciones por 1.000 habitantes del último año (mismos tramos que la web; necesita Chrome). Rehacerla tras
      actualizar datos. Vigilante de fuentes: aparcado.
+  8. «Comparar años» (4/12/2026, como en sanidad-ccaa): en «Datos», botón «Un año / Comparar años» con «Desde» y «Hasta»
+     (`desde` en la URL). Mapa y comparación muestran el cambio de cada comunidad: % en número y tasa, puntos en «% del
+     total» (`cambioEntre`). Sin cálculo si entre ambos años hay una ruptura no comparable (aunque los extremos estén
+     lejos), si falta dato o si el recuento es < 5; † si < 20. Cobertura incompleta en cualquiera de los dos años: rayado,
+     sin puesto. Colores divergentes (azul baja, naranja sube, gris sin cambio; ningún color valora); tono oscuro desde
+     `umbralCambio` (valor redondo más cercano a la mediana del cambio absoluto). Año inicial por defecto: el primero
+     comparable para España (`primerAnioComparable`). Tarjetas, «Cómo se lee» y tabla usan ese año; la evolución
+     sombrea el periodo.

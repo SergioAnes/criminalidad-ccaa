@@ -174,3 +174,7 @@ details.t-aviso summary { cursor: pointer; font-weight: 600; }
 details.t-aviso[open] summary { margin-bottom: 4px; }
 .controles + .tarjetas { margin-top: 16px; }
 .t-valor.atenuada { color: var(--muted); }
+/* Comparar años: barras desde el cero */
+.r-barra b.cero { top: 0; bottom: 0; width: 1px; background: var(--muted); }
+.ranking.cambio .r-barra i { border-radius: 2px; }
+details.t-aviso ul { margin: 0; padding-left: 18px; }
