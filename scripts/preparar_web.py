@@ -89,7 +89,7 @@ def main() -> None:
         meta["periodos"] = [anios[0], anios[-1]]
         meta["ficha"] = ficha(meta["id"])
         total = series[meta["dimension"]["defecto"]]
-        resumen[meta["id"]] = {ter: {a: fila[0] for a, fila in filas.items()}
+        resumen[meta["id"]] = {ter: {a: fila for a, fila in filas.items()}  # [número, tasa, %]
                                for ter, filas in total.items() if ter in TERRITORIOS and ter.isdigit()}
         (SALIDA / f"{meta['id']}.json").write_text(json.dumps(series, ensure_ascii=False, separators=(",", ":")),
                                                   encoding="utf-8")

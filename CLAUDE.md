@@ -106,3 +106,8 @@ indicador, cargado a demanda) → `npm run build`.
      real en cada punto); nunca dos ejes. Sin año común: dos gráficos. Periodo cerrado (`hasta`, p. ej., 2020): franja
      sobre ese año, no dos rayas. Si un dato no tiene mapa, el panel lo dice,
      explica el motivo y ofrece la alternativa (tasa, %, «Comparar años»).
+  10. «Tu comunidad» como en sanidad-ccaa (4/12/2026): cabecera con frase resumen (infracciones y condenados por 1.000,
+     con posición y España), «Comparar con» y mapa para elegir; por tema, una fila por indicador con su cifra (tasa o %;
+     si solo hay recuentos, el número sin puesto), posición entre las comparables, tira de las 17 (España = raya;
+     punto hueco si la cobertura es incompleta) y evolución que se corta en las rupturas no comparables.
+     `resumen.json` guarda la fila [número, tasa, %] del total de cada indicador.
